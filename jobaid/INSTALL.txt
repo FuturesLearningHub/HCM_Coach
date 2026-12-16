@@ -1,0 +1,24 @@
+How to install HCM Job Aid
+1. Unzip this file. Keep the unzipped "hcm-job-aid" folder somewhere it will stay (for example Documents).
+2. In Chrome, go to chrome://extensions
+3. Turn on "Developer mode" (top right).
+4. Click "Load unpacked" and choose the unzipped "hcm-job-aid" folder.
+5. Click the puzzle-piece icon in Chrome's toolbar and pin HCM Job Aid.
+6. Click the HCM Job Aid icon. It opens in a side panel beside Oracle.
+
+Using it
+- Search, or pick a topic, then open a process: the video, every step with a screenshot,
+  what to check before you submit, and watch-outs.
+- Click a screenshot to see it full size.
+- At the end of each process, tell us whether the steps worked. "No" opens an Outlook email
+  to pcb@vanderbilt.edu with the subject "HCM Process Issue" and the process filled in.
+- Ask answers questions from the HCM Academy processes only. It needs the access code once.
+  Don't type names, IDs or other personal details.
+
+Updates
+The processes come from HCM Academy and update by themselves (at most every 6 hours, or
+"Check for updates" at the bottom). With no internet, the last copy still opens;
+videos, screenshots and Ask need internet.
+
+If HCM Coach is installed, you can remove it: chrome://extensions, find HCM Coach, click Remove.
+See SECURITY.md in this folder for what it can and cannot do.
