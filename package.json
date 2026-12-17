@@ -21,7 +21,8 @@
     "build:app": "HCM_COACH_MODE=guide HCM_COACH_CONTENT_URL=https://hcm-coach.vercel.app npm run build -w extension",
     "coach:content": "node scripts/coach-content.mjs",
     "build:coach": "node scripts/build-coach.mjs",
-    "guide:install": "node scripts/build-install-guide.mjs"
+    "guide:install": "node scripts/build-install-guide.mjs",
+    "video:install": "node scripts/build-install-video.mjs"
   },
   "devDependencies": {
     "ajv": "^8.17.1",
