@@ -1,12 +1,12 @@
-// Builds the HCM Job Aid extension into jobaid/dist and zips it to downloads/hcm-job-aid-<version>.zip.
-// Run: npm run build:jobaid   (npm run jobaid:content first to refresh the bundled HCM Academy copy)
+// Builds the HCM Coach extension into coach/dist and zips it to downloads/hcm-coach-<version>.zip.
+// Run: npm run build:coach   (npm run coach:content first to refresh the bundled HCM Academy copy)
 import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync, readdirSync, statSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
-const src = join(root, "jobaid");
+const src = join(root, "coach");
 const dist = join(src, "dist");
 const manifest = JSON.parse(readFileSync(join(src, "manifest.json"), "utf8"));
 const content = JSON.parse(readFileSync(join(src, "content.json"), "utf8"));
@@ -31,17 +31,18 @@ if (unexpected.length) { console.error(`✘ unexpected addresses in the code: ${
 const n = Object.keys(content.courses).length;
 if (n < 10) { console.error(`✘ content.json has only ${n} processes`); process.exit(1); }
 
-// Zip as one folder, hcm-job-aid/, which is what people choose in Load unpacked.
-const out = join(root, "downloads", `hcm-job-aid-${manifest.version}.zip`);
-const stage = join(root, "jobaid", ".stage");
+// Zip as one versioned folder, hcm-coach-<version>/, which is what people choose in Load unpacked.
+const out = join(root, "downloads", `hcm-coach-${manifest.version}.zip`);
+const stage = join(root, "coach", ".stage");
 rmSync(stage, { recursive: true, force: true });
 mkdirSync(stage);
-cpSync(dist, join(stage, "hcm-job-aid"), { recursive: true });
+const folder = `hcm-coach-${manifest.version}`;
+cpSync(dist, join(stage, folder), { recursive: true });
 rmSync(out, { force: true });
-execFileSync("zip", ["-rqX", out, "hcm-job-aid", "-x", "*.DS_Store"], { cwd: stage });
+execFileSync("zip", ["-rqX", out, folder, "-x", "*.DS_Store"], { cwd: stage });
 rmSync(stage, { recursive: true, force: true });
 
 const size = (p) => readdirSync(p, { withFileTypes: true }).reduce((s, d) => s + (d.isDirectory() ? size(join(p, d.name)) : statSync(join(p, d.name)).size), 0);
-console.log(`✔ HCM Job Aid ${manifest.version} built → jobaid/dist (${(size(dist) / 1024).toFixed(0)} KB)`);
+console.log(`✔ HCM Coach ${manifest.version} built → coach/dist (${(size(dist) / 1024).toFixed(0)} KB)`);
 console.log(`  ${n} processes from HCM Academy (copy of ${content.fetched.slice(0, 10)}); talks to: ${urls.join(", ")}`);
-console.log(`  zip → downloads/hcm-job-aid-${manifest.version}.zip`);
+console.log(`  zip → downloads/hcm-coach-${manifest.version}.zip`);

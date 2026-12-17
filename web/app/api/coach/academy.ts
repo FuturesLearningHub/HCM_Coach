@@ -1,8 +1,8 @@
-// The HCM Academy processes the HCM Job Aid shows, for its Ask chat. The server reads them from the live
-// HCM Academy site with the job aid's own reader, keeps them for a few hours, and falls back to the copy
+// The HCM Academy processes HCM Coach shows, for its Ask chat. The server reads them from the live
+// HCM Academy site with the extension's own reader, keeps them for a few hours, and falls back to the copy
 // bundled at build time. Answers come only from these processes, picked for each question below.
-import { buildPack, type Course, type Pack } from "../../../../jobaid/lib/parse.js";
-import bundled from "../../../../jobaid/content.json";
+import { buildPack, type Course, type Pack } from "../../../../coach/lib/parse.js";
+import bundled from "../../../../coach/content.json";
 
 const KEEP_MS = 3 * 60 * 60_000;
 let cached: { pack: Pack; at: number } | null = null;
@@ -41,6 +41,7 @@ export function courseText(c: Course): string {
     ...c.steps.map((s, i) => `${i + 1}. ${s.t}${s.d && s.d !== s.t ? ` ${s.d}` : ""}`),
     ...c.checks.map((k) => `${k.label}: ${k.lines.join(" ")}`),
     c.watch.length ? `Watch-outs: ${c.watch.join(" ")}` : "",
+    ...(c.tables ?? []).map((t) => `Table "${t.caption}":\n` + t.rows.map((r) => r.map((v, i) => (t.head[i] ? `${t.head[i]}: ${v}` : v)).join("; ")).join("\n")),
     c.owner && `Owner: ${c.owner}`,
   ].filter(Boolean).join("\n");
 }

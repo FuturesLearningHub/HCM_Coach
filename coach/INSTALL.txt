@@ -1,0 +1,28 @@
+How to install HCM Coach 1.0.0
+(The illustrated guide is HCM-Coach-install-job-aid-1.0.0.pdf.)
+
+1. Unzip this file. You get a folder named "hcm-coach-1.0.0". Keep it somewhere it will stay (for example Documents).
+2. In Chrome, go to chrome://extensions
+3. Turn on "Developer mode" (top right).
+4. Click "Load unpacked" and choose the "hcm-coach-1.0.0" folder.
+5. Click the puzzle-piece icon in Chrome's toolbar and pin HCM Coach.
+6. Click the gold V icon. HCM Coach opens in a side panel beside Oracle.
+
+Already have HCM Coach 0.5.0 (or Coachmark)? On chrome://extensions, click Remove on the
+older card so you don't have two HCM Coach icons.
+
+Using it
+- Search, or pick a topic, then open a process. It has the same sections as its HCM Academy course:
+  Intro (with the video), Walk through, Knowledge check, Job aid (a screenshot for every step) and
+  Course record. Click a screenshot to see it full size.
+- At the end of each process, tell us whether the steps worked. "No" opens a new Outlook email
+  (in a browser tab) to pcb@vanderbilt.edu with the subject "HCM Process Issue" and the process filled in.
+- Ask answers questions from the HCM Academy processes only. It needs your access code once.
+  Don't type names, IDs or other personal details.
+
+Updates
+Processes come from HCM Academy and update by themselves (at most every 6 hours, or
+"Check for updates" at the bottom). With no internet, the last copy still opens;
+videos, screenshots and Ask need internet.
+
+See SECURITY.md in this folder for what it can and cannot do.

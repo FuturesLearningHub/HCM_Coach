@@ -1,0 +1,122 @@
+<!-- Install HCM Coach job aid, body only. scripts/build-install-guide.mjs adds the styles (the same look as the
+     0.5.0 job aid), takes the screenshots from the built extension, and writes the HTML and PDF to downloads/.
+     {{VERSION}}, {{DATE}}, {{ZIP}}, {{FOLDER}} and {{img:name}} are filled in by the build. -->
+<div class="sheet">
+
+<header class="band">
+  <div>
+    <div class="eyebrow">HCM Academy · Job aid</div>
+    <h1>Install HCM <em>Coach</em></h1>
+    <p>HCM Coach is a Chrome extension. It opens in a side panel beside Oracle with every HCM Academy process, laid out like its HCM Academy course: the video, the steps, a knowledge check, and the job aid with a screenshot for every step. It cannot see or change the pages you work on.</p>
+    <div class="meta"><span><b>Time:</b> about 5 minutes</span><span><b>Version:</b> {{VERSION}}</span><span><b>Updated:</b> {{DATE}}</span></div>
+  </div>
+  <img class="lockup" src="{{img:lockup}}" alt="Vanderbilt University">
+</header>
+
+<h2>Before you start</h2>
+<div class="need">
+  <div><b>Google Chrome</b>Version 116 or newer, on your work computer.</div>
+  <div><b>The install file</b><span class="kbd">{{ZIP}}</span>, from the HCM Academy team.</div>
+  <div><b>Your access code</b>From your HCM Academy contact. You need it only for Ask, and enter it once.</div>
+</div>
+<div class="tip"><b>Already have HCM Coach 0.5.0 or Coachmark?</b> Remove it first (step 2, then <span class="ui">Remove</span> on its card) so you do not have two HCM Coach icons. You can then delete its old <span class="kbd">hcm-coach</span> folder.</div>
+
+<h2>Install <em>it</em></h2>
+<ol class="steps">
+  <li><div class="step">
+    <h3>Unzip the file and keep the folder</h3>
+    <ul>
+      <li><b>Windows:</b> right-click <span class="kbd">{{ZIP}}</span> › <span class="ui">Extract All</span> › <span class="ui">Extract</span>.</li>
+      <li><b>Mac:</b> double-click the zip file.</li>
+    </ul>
+    <p>You now have a folder named <span class="kbd">{{FOLDER}}</span>. Move it somewhere it will stay, such as <b>Documents</b>.</p>
+    <div class="tip"><b>Keep this folder.</b> Chrome runs HCM Coach from it. If you move, rename or delete it, HCM Coach stops working.</div>
+  </div></li>
+
+  <li><div class="step">
+    <h3>Open Chrome's Extensions page</h3>
+    <p>In Chrome's address bar, type <span class="kbd">chrome://extensions</span> and press <b>Enter</b>. (Or open the <b>⋮</b> menu › <span class="ui">Extensions</span> › <span class="ui">Manage Extensions</span>.)</p>
+  </div></li>
+
+  <li><div class="step">
+    <h3>Turn on Developer mode, then click Load unpacked</h3>
+    <p>Switch on <span class="ui">Developer mode</span> in the top-right corner <b>(1)</b>. A row of buttons appears. Click <span class="ui">Load unpacked</span> <b>(2)</b>.</p>
+    <figure>
+      <img src="{{img:extensions}}" alt="Chrome Extensions page with Developer mode on and the HCM Coach {{VERSION}} card">
+      {{marks}}
+      <figcaption>The Extensions page with Developer mode on. After step 4, the HCM Coach {{VERSION}} card <b>(3)</b> appears.</figcaption>
+    </figure>
+  </div></li>
+
+  <li><div class="step">
+    <h3>Choose the {{FOLDER}} folder</h3>
+    <p>In the window that opens, go to where you put the folder, click <span class="kbd">{{FOLDER}}</span> once to select it, then click <span class="ui">Select</span> (Windows: <span class="ui">Select Folder</span>). The <b>HCM Coach {{VERSION}}</b> card appears <b>(3)</b>, switched on.</p>
+    <div class="tip"><b>Pick the folder, not the zip.</b> Choose the <span class="kbd">{{FOLDER}}</span> folder itself, the one that contains <span class="kbd">manifest.json</span>.</div>
+  </div></li>
+
+  <li><div class="step">
+    <h3>Pin HCM Coach to your toolbar</h3>
+    <p>Click the puzzle-piece icon to the right of the address bar, then click the pin next to <b>HCM Coach</b>. The gold <b>V</b> icon now stays on your toolbar.</p>
+    <figure>
+      <div class="toolbar"><span class="url">Oracle Cloud HCM</span><span class="ic hl"><svg width="18" height="18" viewBox="0 0 24 24" fill="#5f6368"><path d="M20.5 11H19V7a2 2 0 0 0-2-2h-4V3.5a2.5 2.5 0 0 0-5 0V5H4a2 2 0 0 0-2 2v3.8h1.5a2.7 2.7 0 0 1 0 5.4H2V20a2 2 0 0 0 2 2h3.8v-1.5a2.7 2.7 0 0 1 5.4 0V22H17a2 2 0 0 0 2-2v-4h1.5a2.5 2.5 0 0 0 0-5z"/></svg></span><span class="ic"><img src="{{img:icon}}" alt=""></span></div>
+      <div class="pop"><div style="color:#5f6368;font-size:8.5pt;margin-bottom:2px">Extensions</div><div class="row"><img src="{{img:icon}}" width="18" height="18" alt="" style="border-radius:3px"> HCM Coach <span class="pin"><svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M16 3H8v2l1 1v5l-3 3v2h5v6l1 1 1-1v-6h5v-2l-3-3V6l1-1z"/></svg></span></div></div>
+      <figcaption>Illustration of Chrome's toolbar: the puzzle piece, then the pin next to HCM Coach.</figcaption>
+    </figure>
+  </div></li>
+
+  <li><div class="step">
+    <h3>Open it</h3>
+    <p>Click the gold <b>V</b> icon. HCM Coach opens in the side panel on the right of whatever page you are on, at <b>What do you need to do?</b> There is nothing to set up.</p>
+    <div class="shots" style="grid-template-columns:1fr 1.25fr;align-items:center">
+      <figure class="panel"><img src="{{img:home}}" alt="HCM Coach home: search box, Ask a question, and topic tiles"><figcaption>The home page.</figcaption></figure>
+      <div class="box"><h4>On the home page</h4><ul><li><b>Search</b> for a process: rehire, reclass, costing…</li><li><b>Ask a question</b> when you are not sure which process you need.</li><li><b>Browse by topic</b>: tap a tile to see its processes.</li><li><b>Recently opened</b> takes you back to the processes you used last.</li></ul></div>
+    </div>
+  </div></li>
+</ol>
+
+<h2>Using HCM <em>Coach</em></h2>
+<div class="shots" style="grid-template-columns:1fr 1fr">
+  <div>
+    <p><b>Open a process.</b> It has the same sections as its HCM Academy course: <b>Intro</b> (when to use it, with the video), <b>Walk through</b> (the steps to check off, Before you submit, watch-outs), <b>Knowledge check</b>, <b>Job aid</b> (every step with a screenshot; click one to see it full size) and <b>Course record</b>. Use the buttons at the top to jump to a section.</p>
+    <figure class="panel"><img src="{{img:process}}" alt="A process in HCM Coach: when to use it, jump buttons and the video"></figure>
+  </div>
+  <div>
+    <p><b>Tell us if it worked.</b> Every process ends with <b>Did these steps work?</b> Click <span class="ui">Yes</span> or <span class="ui">No</span>. <span class="ui">No</span> opens a new email in Outlook, in a browser tab, to <b>pcb@vanderbilt.edu</b>, subject <b>HCM Process Issue</b>, with the process filled in. Add the step that didn't work and what you saw, then send it.</p>
+    <figure class="panel"><img src="{{img:feedback}}" alt="Did these steps work? with Yes and No, after clicking No"></figure>
+  </div>
+</div>
+<div class="shots" style="grid-template-columns:1fr 1.25fr;align-items:center;margin-top:12px">
+  <figure class="panel"><img src="{{img:ask}}" alt="Ask a question screen"></figure>
+  <div>
+    <p><b>Ask.</b> Click <span class="ui">Ask a question</span> on the home page, or <span class="ui">Ask about this process</span> at the end of a process. The first time, enter your access code. Ask answers only from the HCM Academy processes and names the process it used, so you can open it. If the answer is not there, it says so.</p>
+    <div class="tip"><b>Don't type personal details.</b> Leave out names, IDs and other private information. Ask the question in general terms.</div>
+  </div>
+</div>
+
+<h2>Keeping it up to date</h2>
+<div class="two">
+  <div class="box"><h4>New and changed processes</h4><p>They come from HCM Academy and arrive on their own, at most every 6 hours. To check right away, click <span class="ui">Check for updates</span> at the bottom of the panel. With no internet, the last copy still opens; videos, screenshots and Ask need internet.</p></div>
+  <div class="box"><h4>A new version of HCM Coach</h4><p>Each version comes in its own folder, such as <span class="kbd">{{FOLDER}}</span>. If you are sent a new zip: unzip it, click <span class="ui">Load unpacked</span> and choose the new folder (steps 1 to 4), then click <span class="ui">Remove</span> on the older HCM Coach card.</p></div>
+</div>
+
+<h2>If something goes wrong</h2>
+<table>
+  <tr><th style="width:38%">What you see</th><th>What to do</th></tr>
+  <tr><td>No <b>Developer mode</b> switch, or <b>Load unpacked</b> is missing or greyed out</td><td>Your Chrome is set up by IT to block this kind of install. Contact your HCM Academy contact; IT may need to allow HCM Coach.</td></tr>
+  <tr><td><b>Manifest file is missing or unreadable</b></td><td>The wrong folder was chosen. Repeat step 4 and pick the <span class="kbd">{{FOLDER}}</span> folder that contains <span class="kbd">manifest.json</span>, not the zip and not the folder above it.</td></tr>
+  <tr><td>Clicking the icon does not open the panel</td><td>Right-click the gold <b>V</b> icon and choose <b>Open side panel</b>. Make sure Chrome is version 116 or newer (⋮ › Help › About Google Chrome).</td></tr>
+  <tr><td>A video does not play</td><td>Click <b>Not playing? Watch in HCM Academy</b> under the video.</td></tr>
+  <tr><td>Clicking <b>No</b> asks you to sign in, or no Outlook tab opens</td><td>Sign in to Outlook with your Vanderbilt account. If no tab opened, click <b>Open the Outlook email</b> in the message that appears.</td></tr>
+  <tr><td><b>That access code isn't right.</b></td><td>Check the code with your HCM Academy contact and enter it again when Ask asks for it.</td></tr>
+  <tr><td>HCM Coach vanished or shows an error after a restart</td><td>The <span class="kbd">{{FOLDER}}</span> folder was moved or deleted. Put it back, or unzip again and repeat steps 3 and 4.</td></tr>
+  <tr><td>You see two HCM Coach (or Coachmark) icons</td><td>On <span class="kbd">chrome://extensions</span>, click <b>Remove</b> on the older one. The version number is on each card.</td></tr>
+</table>
+
+<h2>What it can and cannot <em>do</em></h2>
+<div class="two">
+  <div class="box"><h4>It can</h4><ul><li>Show HCM Academy processes, videos and screenshots in Chrome's side panel</li><li>Keep the last copy of the processes on this computer, for when you are offline</li><li>Send the questions you type in Ask, with your access code, to HCM Coach to answer</li><li>Remember, on this computer only, which processes you opened and confirmed worked</li></ul></div>
+  <div class="box"><h4>It cannot</h4><ul><li>See, read or change Oracle or any other page</li><li>Send your screen or anything from Oracle</li><li>Send email by itself: "No" opens an Outlook email for you to review and send</li><li>Track you: it does not ask for or send your name, email or progress</li></ul></div>
+</div>
+
+<footer><span>Vanderbilt University · HCM Academy · Job aid</span><span>Install HCM Coach · v{{VERSION}} · {{DATE}}</span></footer>
+</div>

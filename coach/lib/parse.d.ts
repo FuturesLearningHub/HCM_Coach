@@ -1,4 +1,4 @@
-// Types for parse.js, so the server (TypeScript) can use the same reader as the job aid.
+// Types for parse.js, so the server (TypeScript) can use the same reader as the extension.
 export const ACADEMY: string;
 export type Step = { t: string; d: string; img?: string; alt?: string };
 export type Course = {
@@ -6,7 +6,7 @@ export type Course = {
   notes: { label: string; text: string }[];
   video: { kind: "embed" | "file"; src: string; title: string } | null;
   about: string[]; use: string; steps: Step[]; screenshots: boolean;
-  checks: { label: string; lines: string[] }[]; watch: string[]; docs: { label: string; href: string }[]; url: string;
+  checks: { label: string; lines: string[] }[]; watch: string[]; tables?: { caption: string; head: string[]; rows: string[][] }[]; docs: { label: string; href: string }[]; url: string;
 };
 export type Topic = { id: string; short: string; title: string; blurb: string; modules: { title: string; courses: { slug: string; title: string; use: string; time: string }[] }[] };
 export type Pack = { version: 1; source: string; fetched: string; topics: Topic[]; courses: Record<string, Course> };

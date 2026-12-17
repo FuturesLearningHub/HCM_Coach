@@ -19,12 +19,14 @@
     "test:live": "node scripts/e2e-live.mjs",
     "test:app": "node scripts/e2e-app.mjs",
     "build:app": "HCM_COACH_MODE=guide HCM_COACH_CONTENT_URL=https://hcm-coach.vercel.app npm run build -w extension",
-    "jobaid:content": "node scripts/jobaid-content.mjs",
-    "build:jobaid": "node scripts/build-jobaid.mjs"
+    "coach:content": "node scripts/coach-content.mjs",
+    "build:coach": "node scripts/build-coach.mjs",
+    "guide:install": "node scripts/build-install-guide.mjs"
   },
   "devDependencies": {
     "ajv": "^8.17.1",
     "esbuild": "^0.25.0",
+    "playwright": "^1.66.0",
     "typescript": "^5.6.0"
   }
 }

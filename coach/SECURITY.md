@@ -1,4 +1,4 @@
-# HCM Job Aid: what it can and cannot do
+# HCM Coach 1.0: what it can and cannot do
 
 **It cannot see or change any web page.** It has no access to Oracle, UKG or any other site:
 no host permissions and no content script. It only shows its own side panel.

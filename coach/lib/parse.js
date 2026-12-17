@@ -1,4 +1,4 @@
-// Reads HCM Academy pages into the job aid's content pack.
+// Reads HCM Academy pages into HCM Coach's content pack.
 // Plain string parsing, no DOM, so the same code runs in the build (Node) and in the side panel.
 // The pages are generated from one template (HCM_Academy tools/build_courses.py), so the class names below are stable.
 
@@ -73,7 +73,15 @@ export function parseCourse(html, url) {
   const body = main.inner;
   const slug = /data-slug="([^"]+)"/.exec(main.open)[1];
   const part = (id) => block(body, `<section class="part[^"]*" id="${id}"[^>]*>`, "section")?.inner ?? "";
-  const intro = part("intro"), walk = part("steps"), jobaid = part("jobaid");
+  const intro = part("intro"), walk = part("steps"), jobaid = part("jobaid"), check = part("check"), record = part("record");
+
+  // HCM Academy's own section labels and headings (the first section, the pre-assessment gate, is not shown).
+  const sections = ["intro", "steps", "check", "jobaid", "record"].map((id) => {
+    const sec = part(id);
+    const h2 = /<h2[^>]*>([\s\S]*?)<\/h2>/.exec(sec)?.[1] ?? "";
+    return { id, num: text(/<p class="mono num">([\s\S]*?)<\/p>/.exec(sec)?.[1]), title: text(h2), em: text(/<em>([\s\S]*?)<\/em>/.exec(h2)?.[1]) };
+  }).filter((x) => x.title);
+  const lead = (sec) => text(/<\/h2>\s*<p>([\s\S]*?)<\/p>/.exec(sec)?.[1]);
 
   const title = text(/<h1[^>]*>([\s\S]*?)<\/h1>/.exec(html)?.[1]).replace(/\.$/, "");
   const crumb = text(/<p class="mono crumb">([\s\S]*?)<\/p>/.exec(html)?.[1]);
@@ -110,6 +118,35 @@ export function parseCourse(html, url) {
     };
   });
   const steps = detailSteps.length ? detailSteps : walkSteps;
+  const handy = {
+    lead: lead(jobaid),
+    title: text(/<h2>([\s\S]*?)<\/h2>/.exec(detail)?.[1]),
+    note: text(/<p class="ja-use">([\s\S]*?)<\/p>/.exec(detail)?.[1]),
+  };
+
+  // Check your understanding: each question, its options, the right answer, and the feedback.
+  const quiz = {
+    lead: lead(check),
+    questions: blocks(check, "<fieldset\\b[^>]*>", "fieldset").map((f) => ({
+      q: text(/<legend>(?:<span class="qn">[^<]*<\/span>)?([\s\S]*?)<\/legend>/.exec(f.inner)?.[1]),
+      options: [...f.inner.matchAll(/<label>\s*<input[^>]*\/?>([\s\S]*?)<\/label>/g)].map((m) => text(m[1])),
+      answer: Number(/data-a="(\d+)"/.exec(f.open)?.[1] ?? -1),
+      why: text(/data-why="([^"]*)"/.exec(f.open)?.[1]),
+      hint: text(/data-hint="([^"]*)"/.exec(f.open)?.[1]),
+    })).filter((x) => x.q && x.options.length && x.answer >= 0),
+  };
+
+  // Owner and changes.
+  const dd = (label) => /<dt>([\s\S]*?)<\/dt>\s*<dd>([\s\S]*?)<\/dd>/g;
+  const recl = {};
+  for (const m of record.matchAll(dd())) {
+    const main = text(m[2].replace(/<span>[\s\S]*?<\/span>/g, "")), note = text(/<span>([\s\S]*?)<\/span>/.exec(m[2])?.[1]);
+    recl[text(m[1]).toLowerCase()] = { text: main, note };
+  }
+  const changes = items(/<ul class="chg">([\s\S]*?)<\/ul>/.exec(record)?.[1]).map((li) => ({
+    date: text(/<b>([\s\S]*?)<\/b>/.exec(li)?.[1]), text: text(li.replace(/<b>[\s\S]*?<\/b>/, "")),
+  }));
+  const courseRecord = { owner: recl.owner ?? null, version: recl.version ?? null, review: recl.review ?? null, changes };
 
   const before = block(walk, '<div class="before"[^>]*>', "div")?.inner ?? "";
   const checks = blocks(before, '<div>', "div").map((b) => ({
@@ -119,11 +156,28 @@ export function parseCourse(html, url) {
       ...items(b.inner).map(text),
     ].filter(Boolean),
   })).filter((c) => c.label && c.lines.length);
+  const beforeLead = text(/<p class="blede">([\s\S]*?)<\/p>/.exec(before)?.[1]);
+  const walkLead = lead(walk);
   const watch = items(/<div class="watch">([\s\S]*?)<\/div>/.exec(walk)?.[1]).map(text);
   const docs = [...(/<div class="docs">([\s\S]*?)<\/div>/.exec(walk)?.[1] ?? "").matchAll(/<a href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/g)]
     .map((m) => ({ label: text(m[2]), href: abs(m[1], url) }));
 
-  return { slug, title, crumb, owner, updated, notes, video, about, use, steps, screenshots: detailSteps.length > 0, checks, watch, docs, url };
+  // Reference tables (Who owns what, What to attach, final pay by state...). A page can show the same table twice
+  // (walkthrough and job aid), so keep one per caption.
+  const tables = [];
+  for (const t of blocks(body, '<table class="ref[^"]*"[^>]*>', "table")) {
+    const caption = text(/<caption>([\s\S]*?)<\/caption>/.exec(t.inner)?.[1]);
+    if (tables.some((x) => x.caption === caption)) continue;
+    const where = t.start < body.indexOf('id="check"') || body.indexOf('id="check"') < 0 ? "steps" : "jobaid";
+    const head = [...(/<thead>([\s\S]*?)<\/thead>/.exec(t.inner)?.[1] ?? "").matchAll(/<th\b[^>]*>([\s\S]*?)<\/th>/g)].map((m) => text(m[1]));
+    const rows = [...(/<tbody>([\s\S]*?)<\/tbody>/.exec(t.inner)?.[1] ?? t.inner).matchAll(/<tr\b[^>]*>([\s\S]*?)<\/tr>/g)]
+      .map((r) => [...r[1].matchAll(/<t[dh]\b[^>]*>([\s\S]*?)<\/t[dh]>/g)].map((m) => text(m[1])))
+      .filter((r) => r.some(Boolean));
+    if (rows.length) tables.push({ caption, head, rows, where });
+  }
+
+  return { slug, title, crumb, owner, updated, notes, video, about, use, steps, screenshots: detailSteps.length > 0, checks, watch, docs, tables, url,
+    sections, walk: walkSteps, walkLead, beforeLead, quiz, handy, record: courseRecord };
 }
 
 /** Fetches the live site and builds the pack. `get(url)` returns the page's text, or null when it is missing. */

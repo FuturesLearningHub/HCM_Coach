@@ -155,3 +155,48 @@ button, input, textarea { font: inherit; color: inherit; }
 .fine { font-size: 12px; }
 
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; scroll-behavior: auto !important; } }
+
+/* Quick reference tables, one card per row so they fit the side panel */
+.reftable { display: flex; flex-direction: column; gap: 8px; }
+.reftable h3 { font-weight: 600; font-size: 15px; color: var(--white); }
+.reftable ul { display: flex; flex-direction: column; gap: 8px; }
+.reftable li { border: 1px solid var(--line); background: var(--surface); border-radius: var(--r); padding: 11px 13px; display: flex; flex-direction: column; gap: 5px; }
+.reftable li b { color: var(--gold); font-size: 14.5px; }
+.reftable li p { font-size: 14px; }
+.reftable li p span { display: block; font: 700 .68rem/1.4 var(--cond); letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+
+/* HCM Academy's sections on a process page */
+.sec { display: flex; flex-direction: column; gap: 14px; padding-top: 18px; border-top: 1px solid var(--line); scroll-margin-top: 8px; }
+.sech { display: flex; flex-direction: column; gap: 2px; scroll-margin-top: 8px; }
+.sech .num { font: 700 .74rem/1.3 var(--cond); letter-spacing: .12em; text-transform: uppercase; color: var(--gold); }
+.box h4 { font: 700 .72rem/1.3 var(--cond); letter-spacing: .1em; text-transform: uppercase; color: var(--muted); margin-top: 4px; }
+.walk { display: flex; flex-direction: column; gap: 8px; }
+.walk label { display: flex; gap: 10px; align-items: flex-start; padding: 11px 12px; border: 1px solid var(--line); border-radius: var(--r); background: var(--surface); cursor: pointer; }
+.walk input { margin: 5px 0 0; accent-color: var(--gold); width: 16px; height: 16px; flex: none; }
+.walk .n { flex: none; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--gold); color: var(--black); font: 700 .82rem/1 var(--cond); }
+.walk label > span:last-child { display: flex; flex-direction: column; gap: 3px; font-size: 14px; }
+.walk label > span:last-child > span { color: var(--muted); }
+.walk input:checked ~ span:last-child b { text-decoration: line-through; text-decoration-color: var(--gold); opacity: .7; }
+.quiz { display: flex; flex-direction: column; gap: 12px; }
+.quiz fieldset { margin: 0; border: 1px solid var(--line); border-radius: var(--r); background: var(--surface); padding: 12px 14px; display: flex; flex-direction: column; gap: 6px; }
+.quiz legend { float: left; width: 100%; padding: 0; margin-bottom: 4px; font-weight: 600; line-height: 1.4; }
+.quiz .qn { display: inline-block; margin-right: 8px; font: 700 .78rem/1 var(--cond); letter-spacing: .08em; color: var(--gold); }
+.quiz label { display: flex; gap: 9px; align-items: flex-start; padding: 7px 8px; border-radius: 8px; cursor: pointer; font-size: 14px; }
+.quiz label:hover { background: var(--gold-08); }
+.quiz input { accent-color: var(--gold); margin-top: 3px; flex: none; }
+.fbk:empty { display: none; }
+.fbk { font-size: 13.5px; padding: 7px 10px; border-radius: 8px; }
+.fbk.good { background: rgba(120,190,120,.12); color: #bfe3bf; }
+.fbk.bad { background: rgba(244,163,154,.1); color: #F4C3BC; }
+.score:empty { display: none; }
+.score { color: var(--gold); font-weight: 600; }
+.jat { font-weight: 600; font-size: 15.5px; color: var(--white); }
+.recl { display: flex; flex-direction: column; gap: 10px; margin: 0; }
+.recl div { display: grid; grid-template-columns: 76px 1fr; gap: 10px; }
+.recl dt { font: 700 .72rem/1.6 var(--cond); letter-spacing: .1em; text-transform: uppercase; color: var(--gold); }
+.recl dd { margin: 0; font-size: 14px; }
+.recl dd span { display: block; color: var(--muted); font-size: 13px; }
+details.chg { border: 1px solid var(--line); border-radius: var(--r); background: var(--surface); padding: 10px 14px; }
+details.chg summary { cursor: pointer; font-weight: 600; color: var(--gold); }
+details.chg ul { margin-top: 8px; display: flex; flex-direction: column; gap: 8px; font-size: 13.5px; }
+details.chg b { display: block; color: var(--text); font-size: 12.5px; }

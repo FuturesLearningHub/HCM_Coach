@@ -1,4 +1,4 @@
-// HCM Job Aid side panel: HCM Academy processes with the video, steps and screenshots, and Ask.
+// HCM Coach side panel: HCM Academy processes with the video, steps and screenshots, and Ask.
 // Content comes from the live HCM Academy site (lib/parse.js), cached in chrome.storage.local.
 // The bundled content.json is used on first open and whenever the site cannot be reached.
 import { buildPack, ACADEMY } from "./lib/parse.js";
@@ -101,7 +101,7 @@ function search(q) {
   if (!ws.length) return [];
   return Object.values(pack.courses).map((c) => {
     const title = c.title.toLowerCase(), use = (c.use || "").toLowerCase();
-    const body = [c.headline, c.crumb, ...c.steps.map((s) => `${s.t} ${s.d}`), ...c.watch].join(" ").toLowerCase();
+    const body = [c.headline, c.crumb, ...c.steps.map((s) => `${s.t} ${s.d}`), ...c.watch, ...(c.tables ?? []).flatMap((t) => [t.caption, ...t.rows.flat()])].join(" ").toLowerCase();
     let score = 0;
     for (const w of ws) {
       if (title.includes(w)) score += 10; else if (use.includes(w)) score += 4; else if (body.includes(w)) score += 1; else return null;
@@ -176,18 +176,41 @@ function renderProcess(slug) {
   if (!c) { location.hash = "#/"; return; }
   remember(slug);
   const topic = pack.topics.find((t) => t.modules.some((m) => m.courses.some((x) => x.slug === slug)));
-  $main.innerHTML = `
-    <article class="page process">
-      <nav class="crumbs"><a class="link back" href="#/">${icon("back")}Home</a>${topic ? `<span aria-hidden="true">/</span><a class="link back" href="#/t/${esc(topic.id)}">${esc(topic.short)}</a>` : ""}</nav>
-      <h1 class="display small">${esc(c.title)}</h1>
-      ${c.use ? `<p class="use"><b>Use when</b>${esc(c.use)}</p>` : ""}
-      <nav class="jump" aria-label="On this page">
-        ${c.video ? `<a href="#video" data-jump>${icon("play", 12)}Video</a>` : ""}<a href="#steps" data-jump>${c.steps.length} steps</a>${c.checks.length ? `<a href="#before" data-jump>Before you submit</a>` : ""}<a href="#fb" data-jump>Did it work?</a>
-      </nav>
+  // HCM Academy's sections, in its order, with its labels (the pre-assessment gate is left out).
+  const S = Object.fromEntries((c.sections ?? []).map((x) => [x.id, x]));
+  const SHORT = { intro: "Intro", steps: "Walk through", check: "Knowledge check", jobaid: "Job aid", record: "Course record" };
+  const label = (id) => (S[id]?.num || SHORT[id]).replace(/^\d+\s*·\s*/, "");
+  const heading = (id, fallback) => {
+    const x = S[id] ?? { num: "", title: fallback, em: "" };
+    const t = esc(x.title), em = x.em && x.title.includes(x.em) ? t.replace(esc(x.em), `<em>${esc(x.em)}</em>`) : t;
+    return `<header class="sech" id="s-${id}">${x.num ? `<p class="num">${esc(x.num)}</p>` : ""}<h2 class="display small">${em}</h2></header>`;
+  };
+  const walk = c.walk?.length ? c.walk : c.steps;
+  const ref = (where) => quickRef(c, where);
+  const parts = [
+    ["intro", "When to use it.", `
       ${video(c)}
       ${c.about.length ? `<div class="about">${c.about.map((p) => `<p>${esc(p)}</p>`).join("")}</div>` : ""}
-
-      <h2 class="eyebrow rule" id="steps">Step by step</h2>
+      ${c.use ? `<p class="use"><b>Use this when</b>${esc(c.use)}</p>` : ""}`],
+    ["steps", "Step by step.", `
+      ${c.walkLead ? `<p class="muted">${esc(c.walkLead)}</p>` : ""}
+      <ol class="walk">${walk.map((s, i) => `<li><label><input type="checkbox" data-tick="${i}" /><span class="n">${i + 1}</span><span><b>${esc(s.t)}</b>${s.d && s.d !== s.t ? `<span>${esc(s.d)}</span>` : ""}</span></label></li>`).join("")}</ol>
+      ${ref("steps")}
+      ${c.checks.length ? `<section class="box" id="before"><h3 class="boxh">${icon("check")}Before you submit</h3>${c.beforeLead ? `<p class="muted small">${esc(c.beforeLead)}</p>` : ""}${c.checks.map((k) => `<h4>${esc(k.label)}</h4><ul>${k.lines.map((l) => `<li>${esc(l)}</li>`).join("")}</ul>`).join("")}</section>` : ""}
+      ${c.watch.length ? `<section class="box warn"><h3 class="boxh">${icon("warn")}Watch-outs</h3><ul>${c.watch.map((w) => `<li>${esc(w)}</li>`).join("")}</ul></section>` : ""}
+      ${c.docs.length ? `<section class="docs"><h3 class="boxh">${icon("book")}Official documentation</h3><ul>${c.docs.map((d) => `<li><a href="${esc(d.href)}" target="_blank" rel="noopener">${esc(d.label)}${icon("ext", 12)}</a></li>`).join("")}</ul></section>` : ""}`],
+    ["check", "Check your understanding.", c.quiz?.questions?.length ? `
+      ${c.quiz.lead ? `<p class="muted">${esc(c.quiz.lead)}</p>` : ""}
+      <div class="quiz">${c.quiz.questions.map((q, n) => `
+        <fieldset data-q="${n}"><legend><span class="qn">Q${n + 1}</span>${esc(q.q)}</legend>
+          ${q.options.map((o, i) => `<label><input type="radio" name="q${n}" value="${i}" />${esc(o)}</label>`).join("")}
+          <p class="fbk" aria-live="polite"></p></fieldset>`).join("")}
+        <p class="score" id="score" aria-live="polite"></p></div>` : ""],
+    ["jobaid", "Keep it handy.", `
+      ${c.handy?.lead ? `<p class="muted">${esc(c.handy.lead)}</p>` : ""}
+      <a class="btn ghost block" href="${esc(c.url)}#jobaid" target="_blank" rel="noopener">Print the quick guide or job aid in HCM Academy${icon("ext", 14)}</a>
+      ${c.handy?.title ? `<h3 class="jat">${esc(c.handy.title)}</h3>` : ""}
+      ${c.handy?.note ? `<p class="muted small">${esc(c.handy.note)}</p>` : ""}
       <ol class="steps">${c.steps.map((s, i) => `
         <li class="step">
           <h3><span class="n">${i + 1}</span><span>${esc(s.t)}</span></h3>
@@ -195,20 +218,58 @@ function renderProcess(slug) {
           ${s.img ? `<a class="shot" href="${esc(s.img)}" target="_blank" rel="noopener" title="Open full size in a new tab"><img src="${esc(s.img)}" alt="${esc(s.alt || `Screenshot for step ${i + 1}`)}" loading="lazy" /><span class="zoom">Open full size${icon("ext", 12)}</span></a>` : ""}
         </li>`).join("")}
       </ol>
+      ${ref("jobaid")}`],
+    ["record", "Owner and changes.", recordPart(c)],
+  ].filter(([, , html]) => html.trim());
 
-      ${c.checks.length ? `<section class="box" id="before"><h2 class="boxh">${icon("check")}Before you submit</h2>${c.checks.map((k) => `<h3>${esc(k.label)}</h3><ul>${k.lines.map((l) => `<li>${esc(l)}</li>`).join("")}</ul>`).join("")}</section>` : ""}
-      ${c.watch.length ? `<section class="box warn"><h2 class="boxh">${icon("warn")}Watch-outs</h2><ul>${c.watch.map((w) => `<li>${esc(w)}</li>`).join("")}</ul></section>` : ""}
-      ${c.docs.length ? `<section class="docs"><h2 class="boxh">${icon("book")}Official documentation</h2><ul>${c.docs.map((d) => `<li><a href="${esc(d.href)}" target="_blank" rel="noopener">${esc(d.label)}${icon("ext", 12)}</a></li>`).join("")}</ul></section>` : ""}
-
+  $main.innerHTML = `
+    <article class="page process">
+      <nav class="crumbs"><a class="link back" href="#/">${icon("back")}Home</a>${topic ? `<span aria-hidden="true">/</span><a class="link back" href="#/t/${esc(topic.id)}">${esc(topic.short)}</a>` : ""}</nav>
+      ${c.crumb ? `<p class="eyebrow">${esc(c.crumb.split("·")[0].trim())}</p>` : ""}
+      <h1 class="display small">${esc(c.title)}</h1>
+      <nav class="jump" aria-label="On this page">${parts.map(([id, f]) => `<a href="#s-${id}" data-jump>${esc(label(id))}</a>`).join("")}<a href="#fb" data-jump>Did it work?</a></nav>
+      ${parts.map(([id, f, html]) => `<section class="sec">${heading(id, f)}${html}</section>`).join("")}
       ${feedback()}
-
       <a class="askbtn small" href="#/ask?from=${esc(c.slug)}">${icon("ask", 20)}<span><b>Ask about this process</b></span>${icon("next")}</a>
       <a class="btn ghost block" href="${esc(c.url)}" target="_blank" rel="noopener">Open the full course in HCM Academy${icon("ext", 14)}</a>
-      <p class="meta">${[c.owner && `Owner: ${esc(c.owner)}`, c.updated && `Updated ${esc(c.updated)}`].filter(Boolean).join(" · ")}</p>
     </article>`;
-  $main.querySelectorAll("[data-jump]").forEach((a) => a.addEventListener("click", (e) => { e.preventDefault(); document.getElementById(a.getAttribute("href").slice(1))?.scrollIntoView({ behavior: "smooth", block: "start" }); }));
+  $main.querySelectorAll("[data-jump]").forEach((a) => a.addEventListener("click", (e) => { e.preventDefault(); const el = document.getElementById(a.getAttribute("href").slice(1)); el?.scrollIntoView({ behavior: "smooth", block: "start" }); setTimeout(() => el?.scrollIntoView({ block: "start" }), 900); }));
+  wireQuiz(c);
   wireFeedback(c);
   $main.scrollTop = 0;
+}
+
+function recordPart(c) {
+  const r = c.record;
+  if (!r || !(r.owner || r.version || r.changes?.length)) return "";
+  const row = (k, v) => v ? `<div><dt>${k}</dt><dd>${esc(v.text)}${v.note ? `<span>${esc(v.note)}</span>` : ""}</dd></div>` : "";
+  return `<dl class="recl">${row("Owner", r.owner)}${row("Version", r.version)}${row("Review", r.review)}</dl>
+    ${r.changes?.length ? `<details class="chg"><summary>What changed <span class="muted">· ${r.changes.length} ${r.changes.length === 1 ? "change" : "changes"}</span></summary><ul>${r.changes.map((x) => `<li><b>${esc(x.date)}</b>${esc(x.text)}</li>`).join("")}</ul></details>` : ""}
+    <p class="muted small">Something out of date? Tell us below with <b>Did these steps work?</b></p>`;
+}
+
+function wireQuiz(c) {
+  const qs = c.quiz?.questions ?? [];
+  const right = new Set();
+  $main.querySelectorAll(".quiz fieldset").forEach((f) => f.addEventListener("change", (e) => {
+    const n = Number(f.dataset.q), q = qs[n], ok = Number(e.target.value) === q.answer;
+    const out = f.querySelector(".fbk");
+    out.className = `fbk ${ok ? "good" : "bad"}`;
+    out.textContent = ok ? `Right. ${q.why}` : `Not quite. ${q.hint || "Look back at the steps."}`;
+    if (ok) right.add(n); else right.delete(n);
+    const score = document.getElementById("score");
+    score.textContent = right.size === qs.length ? `All ${qs.length} right.` : "";
+  }));
+}
+
+function quickRef(c, where) {
+  const ts = (c.tables ?? []).filter((t) => (t.where ?? "steps") === where);
+  if (!ts.length) return "";
+  return ts.map((t) => `
+    <section class="reftable">
+      ${t.caption ? `<h3>${esc(t.caption.replace(/\s*\(draft\)$/i, ""))}</h3>` : ""}
+      <ul>${t.rows.map((r) => `<li>${r[0] ? `<b>${esc(r[0])}</b>` : ""}${r.slice(1).map((v, i) => v ? `<p>${t.head[i + 1] ? `<span>${esc(t.head[i + 1])}</span>` : ""}${esc(v)}</p>` : "").join("")}</li>`).join("")}</ul>
+    </section>`).join("");
 }
 
 function video(c) {
@@ -235,21 +296,23 @@ function feedback() {
   </section>`;
 }
 
+/** A new message in Outlook (Vanderbilt's Microsoft 365 mail, in a browser tab), never the computer's default mail app. */
+const outlook = (subject, body = "") =>
+  `https://outlook.office.com/mail/deeplink/compose?to=${encodeURIComponent(ISSUE_TO)}&subject=${encodeURIComponent(subject)}${body ? `&body=${encodeURIComponent(body)}` : ""}`;
+
 function issueEmail(c) {
-  const body = [
+  return outlook(ISSUE_SUBJECT, [
     `Process: ${c.title}`,
     `Area: ${c.crumb}`,
     `HCM Academy page: ${c.url}`,
     `Content updated: ${c.updated || "not shown"}`,
-    `HCM Job Aid version: ${VERSION}`,
+    `HCM Coach version: ${VERSION}`,
     "",
     "Which step didn't work (step number)?",
     "",
     "What happened, or what did you see in Oracle instead?",
     "",
-  ].join("\r\n");
-  const q = `subject=${encodeURIComponent(ISSUE_SUBJECT)}&body=${encodeURIComponent(body)}`;
-  return { mailto: `mailto:${ISSUE_TO}?${q}`, web: `https://outlook.office.com/mail/deeplink/compose?to=${encodeURIComponent(ISSUE_TO)}&${q}` };
+  ].join("\n"));
 }
 
 function wireFeedback(c) {
@@ -267,13 +330,11 @@ function wireFeedback(c) {
       out.innerHTML = `<p class="ok">${icon("check")}Thanks for confirming.</p>`;
       return;
     }
-    const mail = issueEmail(c);
-    const a = document.createElement("a"); // opens the computer's email app (Outlook at Vanderbilt) with the message filled in
-    a.href = mail.mailto;
-    a.click();
+    const url = issueEmail(c);
+    window.open(url, "_blank", "noopener");
     out.innerHTML = `<div class="issue">
-      <p><b>An Outlook email to ${ISSUE_TO} is opening</b>, subject “${ISSUE_SUBJECT}”, with this process filled in. Add the step that didn't work and what you saw, then send it.</p>
-      <p class="muted">Nothing opened? <a href="${esc(mail.web)}" target="_blank" rel="noopener">Use Outlook on the web</a> or <a href="${esc(mail.mailto)}">try again</a>.</p>
+      <p><b>A new Outlook email to ${ISSUE_TO} is open</b> in a new tab, subject “${ISSUE_SUBJECT}”, with this process filled in. Add the step that didn't work and what you saw, then send it.</p>
+      <p class="muted">Outlook asks you to sign in? Use your Vanderbilt account. Tab didn't open? <a href="${esc(url)}" target="_blank" rel="noopener">Open the Outlook email</a>.</p>
     </div>`;
   });
 }
@@ -289,7 +350,7 @@ async function renderAsk(params) {
       <div class="page">
         <a class="link back" href="${fromCourse ? `#/p/${esc(from)}` : "#/"}">${icon("back")}Back</a>
         <h1 class="display small">Ask a <em>question</em>.</h1>
-        <p>Ask answers only from the HCM Academy processes in this job aid, and names the process it used.</p>
+        <p>Ask answers only from the HCM Academy processes in HCM Coach, and names the process it used.</p>
         <form class="codeform" id="codeform">
           <label for="code" class="label">Access code</label>
           <p class="muted small">You only enter this once. HCM Academy gave it to you.</p>
@@ -327,7 +388,7 @@ async function renderAsk(params) {
   const draw = () => {
     thread.innerHTML = chat.turns.map((t) => t.role === "user"
       ? `<div class="msg me">${esc(t.text)}</div>`
-      : `<div class="msg bot${t.found === false ? " miss" : ""}${t.error ? " err" : ""}"><p>${esc(t.text)}</p>${t.sources?.length ? `<p class="src">From: ${t.sources.map((s) => `<a href="#/p/${esc(s.slug)}">${esc(s.title)}</a>`).join(", ")}</p>` : ""}${t.found === false && !t.error ? `<p class="src"><a href="mailto:${ISSUE_TO}?subject=${encodeURIComponent(ISSUE_SUBJECT)}">Email ${ISSUE_TO}</a></p>` : ""}</div>`).join("")
+      : `<div class="msg bot${t.found === false ? " miss" : ""}${t.error ? " err" : ""}"><p>${esc(t.text)}</p>${t.sources?.length ? `<p class="src">From: ${t.sources.map((s) => `<a href="#/p/${esc(s.slug)}">${esc(s.title)}</a>`).join(", ")}</p>` : ""}${t.found === false && !t.error ? `<p class="src"><a href="${esc(outlook(ISSUE_SUBJECT))}" target="_blank" rel="noopener">Email ${ISSUE_TO} in Outlook</a></p>` : ""}</div>`).join("")
       + (chat.busy ? `<div class="msg bot typing" aria-label="Looking it up">Looking it up…</div>` : "");
     $main.scrollTop = $main.scrollHeight;
   };
@@ -339,7 +400,7 @@ async function renderAsk(params) {
       const res = await fetch(`${SERVER}/api/coach`, {
         method: "POST",
         headers: { "content-type": "application/json", "x-hcm-coach-code": askCode },
-        body: JSON.stringify({ action: "jobaid", text, slug: from || undefined, history: chat.turns.slice(0, -1).slice(-6).map(({ role, text }) => ({ role, text })) }),
+        body: JSON.stringify({ action: "academy", text, slug: from || undefined, history: chat.turns.slice(0, -1).slice(-6).map(({ role, text }) => ({ role, text })) }),
       });
       const data = await res.json().catch(() => ({}));
       if (res.status === 401) { await chrome.storage.local.remove("askCode"); chat.turns.push({ role: "assistant", error: true, text: "That access code isn't right. Enter it again." }); chat.busy = false; draw(); setTimeout(() => renderAsk(params), 1500); return; }
