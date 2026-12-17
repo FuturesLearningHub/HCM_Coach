@@ -200,3 +200,24 @@ details.chg { border: 1px solid var(--line); border-radius: var(--r); background
 details.chg summary { cursor: pointer; font-weight: 600; color: var(--gold); }
 details.chg ul { margin-top: 8px; display: flex; flex-direction: column; gap: 8px; font-size: 13.5px; }
 details.chg b { display: block; color: var(--text); font-size: 12.5px; }
+
+/* HCM Updates */
+.news { display: flex; align-items: center; gap: 12px; padding: 13px 14px; border-radius: var(--r); border: 1px solid var(--gold); background: var(--gold-15); color: var(--text); text-decoration: none; }
+.news:hover { background: var(--gold-35); }
+.news > .icon { color: var(--gold); }
+.news > span { flex: 1; display: flex; flex-direction: column; gap: 2px; }
+.news .lbl { font: 700 .7rem/1.3 var(--cond); letter-spacing: .1em; text-transform: uppercase; color: var(--gold); }
+.news b { font-size: 15.5px; color: var(--white); }
+.tile.hl { border-color: var(--gold-35); background: var(--gold-08); }
+.board { display: flex; flex-direction: column; gap: 10px; }
+.board li { border-left: 3px solid var(--gold); background: var(--surface); border-radius: 0 var(--r) var(--r) 0; padding: 12px 14px; display: flex; flex-direction: column; gap: 4px; }
+.board .when { font: 700 .7rem/1.3 var(--cond); letter-spacing: .1em; text-transform: uppercase; color: var(--gold); }
+.board h3 { font-size: 16px; font-weight: 600; color: var(--white); }
+.remember { display: flex; flex-direction: column; gap: 8px; }
+.remember li { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--r); background: var(--surface); font-size: 14.5px; }
+.remember .icon { color: var(--gold); margin-top: 3px; }
+.faqs { display: flex; flex-direction: column; gap: 8px; }
+.faqs details { border: 1px solid var(--line); border-radius: var(--r); background: var(--surface); padding: 12px 14px; }
+.faqs summary { cursor: pointer; font-weight: 600; list-style-position: outside; }
+.faqs details[open] summary { color: var(--gold); }
+.faqs details p { margin-top: 8px; font-size: 14.5px; color: var(--text); }

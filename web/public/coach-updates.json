@@ -1,0 +1,72 @@
+{
+  "updated": "2026-12-17",
+  "about": "News, answers to common questions, and things to remember. Edit this file (web/public/coach-updates.json) to change HCM Updates for everyone; HCM Coach picks it up on its own.",
+  "board": [
+    {
+      "date": "2026-12-17",
+      "title": "Training will launch on 1/20/27",
+      "text": "HCM Academy training will launch on January 20, 2027. Watch this board for more information."
+    }
+  ],
+  "remember": [
+    "Confirm the right person and the right assignment before you start a transaction. Search by name or person number, and check the person type and status.",
+    "Look for future-dated changes before you submit anything new.",
+    "Read every field back against the source document before you submit. Check dates as carefully as values.",
+    "Attach the approved document to the transaction before you submit it.",
+    "Track every transaction you submit in Created by Me on the Oracle home screen until it is approved. A transaction still waiting in approval does not pay.",
+    "Asked for more information on a transaction? Answer quickly. It's your chance to fix the submission.",
+    "Need to change a transaction you submitted? While it is still in approval, withdraw it, fix it, and resubmit.",
+    "Check the Shared Administrative Calendar every time. Don't work from memory or from last year: dates move around holidays.",
+    "Set up delegation before planned time away, so nothing gets stuck waiting on you.",
+    "Keep what you see about people in confidence. Never share it with anyone who doesn't need it for their work.",
+    "Never give a student's class schedule or grades to a caller, parent, or outside employer. Send requests for student information to the University Registrar.",
+    "Never repurpose a position that is no longer used. Inactivate it and create a new one.",
+    "Someone wants to pay a person by invoice, gift card, or stipend instead of hiring them? Stop and ask before anyone starts work."
+  ],
+  "faqs": [
+    {
+      "q": "When does training start?",
+      "a": "HCM Academy training will launch on January 20, 2027."
+    },
+    {
+      "q": "What does \"HCM\" mean in these guides?",
+      "a": "HCM means you, the role. When a guide means the system, it says Oracle HCM."
+    },
+    {
+      "q": "Where do I find a transaction I submitted?",
+      "a": "Open Created by Me on the Oracle home screen. It lists the transactions you submitted and shows where each one is in approval."
+    },
+    {
+      "q": "What is Our Workforce?",
+      "a": "Vanderbilt's name for Oracle's My Client Groups. It holds the quick actions for people in your area. Click Show More to see every quick action, grouped by area."
+    },
+    {
+      "q": "A quick action, or a person in my area, is missing. Is Oracle broken?",
+      "a": "Usually not. What you can see and do depends on your security role and your area of responsibility, so a missing item is usually an access issue, not a system error."
+    },
+    {
+      "q": "Where do I see approvals and notices?",
+      "a": "The notifications bell at the top right of Oracle lists approval tasks and FYIs. Notifications also come by email."
+    },
+    {
+      "q": "Why don't my screens look exactly like the screenshots?",
+      "a": "The screenshots and videos come from the HCM Academy training simulation of Oracle HCM, with fictional names. Vanderbilt's screens may differ slightly."
+    },
+    {
+      "q": "The steps in a process didn't work. What do I do?",
+      "a": "At the end of the process, answer No to Did these steps work? A new Outlook email to pcb@vanderbilt.edu opens with the process filled in. Add the step that didn't work and what you saw, then send it."
+    },
+    {
+      "q": "Where do the processes in HCM Coach come from?",
+      "a": "From HCM Academy. When a course changes, HCM Coach updates on its own."
+    },
+    {
+      "q": "Can HCM Coach see my Oracle screen?",
+      "a": "No. It can't see, read, or change Oracle or any other page."
+    },
+    {
+      "q": "What shouldn't I type into Ask?",
+      "a": "Names, IDs, and other personal details. Ask the question in general terms."
+    }
+  ]
+}

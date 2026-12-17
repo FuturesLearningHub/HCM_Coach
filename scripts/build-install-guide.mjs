@@ -1,7 +1,7 @@
 // Builds the "Install HCM Coach" job aid for the current version, as HTML and PDF in downloads/:
 //   HCM-Coach-install-job-aid-<version>.html / .pdf
 // It loads the built extension (coach/dist, from npm run build:coach) in Chromium, takes the screenshots,
-// and fills in coach/install-guide.html. The look (fonts and styles) comes from the 0.5.0 job aid.
+// and fills in coach/install-guide.html. The look (fonts and styles) is coach/install-guide-head.html.
 // Run: npm run build:coach && npm run guide:install
 import { chromium } from "playwright";
 import { readFileSync, writeFileSync, existsSync } from "node:fs";
@@ -14,7 +14,7 @@ if (!existsSync(join(dist, "manifest.json"))) { console.error("✘ Build the ext
 const manifest = JSON.parse(readFileSync(join(dist, "manifest.json"), "utf8"));
 const VERSION = manifest.version;
 const DATE = new Date().toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" });
-const STYLE_FROM = join(root, "downloads", "HCM-Coach-install-job-aid-0.5.0.html");
+const STYLE_FROM = join(root, "coach", "install-guide-head.html"); // fonts and styles, from the 0.5.0 job aid
 const OUT = join(root, "downloads", `HCM-Coach-install-job-aid-${VERSION}`);
 
 const dataUrl = (buf, type) => `data:${type};base64,${buf.toString("base64")}`;
@@ -75,7 +75,7 @@ try {
 
   // Fill in the template and write the HTML.
   const old = readFileSync(STYLE_FROM, "utf8");
-  const head = old.slice(0, old.indexOf("<body")).replace(/<title>[^<]*<\/title>/, `<title>Install HCM Coach ${VERSION} · Job aid</title>`)
+  const head = old.replace(/<title>[^<]*<\/title>/, `<title>Install HCM Coach ${VERSION} · Job aid</title>`)
     .replace("</style>", ".shots .box ul{padding-left:16px}.shots .box li{margin:3px 0}.two,.box,table tr{break-inside:avoid}\n</style>");
   const body = readFileSync(join(root, "coach", "install-guide.html"), "utf8").replace(/^<!--[\s\S]*?-->\s*/, "")
     .replaceAll("{{VERSION}}", VERSION).replaceAll("{{DATE}}", DATE)

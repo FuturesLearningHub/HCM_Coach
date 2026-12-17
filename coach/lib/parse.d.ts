@@ -1,5 +1,6 @@
 // Types for parse.js, so the server (TypeScript) can use the same reader as the extension.
 export const ACADEMY: string;
+export const HIDDEN_TOPICS: string[];
 export type Step = { t: string; d: string; img?: string; alt?: string };
 export type Course = {
   slug: string; title: string; headline?: string; crumb: string; owner: string; updated: string;

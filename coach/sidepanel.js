@@ -4,6 +4,7 @@
 import { buildPack, ACADEMY } from "./lib/parse.js";
 
 const SERVER = "https://hcm-coach.vercel.app";
+const UPDATES_URL = `${SERVER}/coach-updates.json`; // HCM Updates: message board, FAQs, things to remember
 const ISSUE_TO = "pcb@vanderbilt.edu";
 const ISSUE_SUBJECT = "HCM Process Issue";
 const REFRESH_AFTER = 6 * 60 * 60 * 1000; // look for new content at most every 6 hours
@@ -14,6 +15,7 @@ const $status = document.getElementById("status");
 const $refresh = document.getElementById("refresh");
 
 let pack = null;
+let updates = null;
 let query = "";
 const chat = { turns: [], busy: false };
 
@@ -39,6 +41,8 @@ const ICONS = {
   changes: '<path d="M4 7h13l-3-3M20 17H7l3 3"/>',
   leave: '<rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',
   costing: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
+  updates: '<path d="M3 11v2a1 1 0 0 0 1 1h2l5 4V6L6 10H4a1 1 0 0 0-1 1z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/>',
+  bulb: '<path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-4 10.5c.8.8 1 1.5 1 2.5h6c0-1 .2-1.7 1-2.5A6 6 0 0 0 12 3z"/>',
   topic: '<rect x="4" y="4" width="16" height="16" rx="3"/>',
 };
 const icon = (name, size = 16) => `<svg class="icon" viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name] ?? ICONS.topic}</svg>`;
@@ -93,6 +97,53 @@ async function remember(slug) {
   await chrome.storage.local.set({ recent: [slug, ...recent.filter((s) => s !== slug)].slice(0, 4) });
 }
 
+// ── HCM Updates ───────────────────────────────────────────────────────────────
+
+async function loadUpdates() {
+  const { updates: cached } = await chrome.storage.local.get("updates");
+  if (cached?.board) return cached;
+  return (await fetch(chrome.runtime.getURL("updates.json"))).json();
+}
+
+async function refreshUpdates() {
+  try {
+    const res = await fetch(UPDATES_URL, { cache: "no-cache", credentials: "omit" });
+    if (!res.ok) return;
+    const fresh = await res.json();
+    if (!Array.isArray(fresh?.board)) return;
+    const changed = JSON.stringify(fresh) !== JSON.stringify(updates);
+    updates = fresh;
+    await chrome.storage.local.set({ updates });
+    if (changed && (location.hash === "" || location.hash === "#/" || location.hash.startsWith("#/updates"))) render();
+  } catch { /* keep the saved copy */ }
+}
+
+const fmtDate = (d) => { const t = Date.parse(`${d}T12:00:00`); return Number.isNaN(t) ? d : new Date(t).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" }); };
+const posts = () => [...(updates?.board ?? [])].sort((a, b) => String(b.date).localeCompare(String(a.date)));
+
+function renderUpdates() {
+  const u = updates ?? { board: [], remember: [], faqs: [] };
+  $main.innerHTML = `
+    <div class="page updates">
+      <a class="link back" href="#/">${icon("back")}Home</a>
+      <h1 class="display small">HCM <em>Updates</em></h1>
+      <nav class="jump" aria-label="On this page"><a href="#u-board" data-jump>Message board</a><a href="#u-remember" data-jump>Things to remember</a><a href="#u-faqs" data-jump>FAQs</a></nav>
+
+      <h2 class="eyebrow rule" id="u-board">${icon("updates", 13)}Message board</h2>
+      ${posts().length ? `<ul class="board">${posts().map((p) => `<li><p class="when">${esc(fmtDate(p.date))}</p><h3>${esc(p.title)}</h3>${p.text ? `<p>${esc(p.text)}</p>` : ""}</li>`).join("")}</ul>` : `<p class="muted">No messages right now.</p>`}
+
+      <h2 class="eyebrow rule" id="u-remember">${icon("bulb", 13)}Things to remember</h2>
+      <ul class="remember">${(u.remember ?? []).map((t) => `<li>${icon("check", 15)}<span>${esc(t)}</span></li>`).join("")}</ul>
+
+      <h2 class="eyebrow rule" id="u-faqs">FAQs</h2>
+      <div class="faqs">${(u.faqs ?? []).map((f) => `<details><summary>${esc(f.q)}</summary><p>${esc(f.a)}</p></details>`).join("")}</div>
+
+      <p class="muted small">Something missing? <a href="${esc(outlook("HCM Updates question"))}" target="_blank" rel="noopener">Email ${ISSUE_TO} in Outlook</a>.</p>
+    </div>`;
+  $main.querySelectorAll("[data-jump]").forEach((a) => a.addEventListener("click", (e) => { e.preventDefault(); document.getElementById(a.getAttribute("href").slice(1))?.scrollIntoView({ behavior: "smooth", block: "start" }); }));
+  $main.scrollTop = 0;
+}
+
 // ── Search ────────────────────────────────────────────────────────────────────
 
 const words = (s) => s.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
@@ -130,10 +181,11 @@ async function renderHome() {
         <input id="q" type="search" placeholder="Search: rehire, reclass, costing…" value="${esc(query)}" autocomplete="off" enterkeyhint="search" /></label>
       <div id="results"></div>
       <div id="browse">
+        ${posts()[0] ? `<a class="news" href="#/updates">${icon("updates", 20)}<span><span class="lbl">HCM Updates · ${esc(fmtDate(posts()[0].date))}</span><b>${esc(posts()[0].title)}</b></span>${icon("next")}</a>` : ""}
         <a class="askbtn" href="#/ask">${icon("ask", 22)}<span><b>Ask a question</b><span>Answers from the HCM Academy processes</span></span>${icon("next")}</a>
         ${recentCourses.length ? `<h2 class="eyebrow">${icon("clock", 13)}Recently opened</h2><ul class="rows compact">${recentCourses.map((c) => `<li><a class="row" href="#/p/${esc(c.slug)}"><span class="rt"><span class="tt">${esc(c.title)}</span></span>${icon("next")}</a></li>`).join("")}</ul>` : ""}
         <h2 class="eyebrow">Browse by topic</h2>
-        <ul class="tiles">${pack.topics.map((t) => `<li><a class="tile" href="#/t/${esc(t.id)}">${icon(topicIcon(t), 26)}<span class="tn">${esc(t.short)}</span><span class="tc">${countIn(t)} processes</span></a></li>`).join("")}</ul>
+        <ul class="tiles"><li><a class="tile hl" href="#/updates">${icon("updates", 26)}<span class="tn">HCM Updates</span><span class="tc">News, FAQs, reminders</span></a></li>${pack.topics.map((t) => `<li><a class="tile" href="#/t/${esc(t.id)}">${icon(topicIcon(t), 26)}<span class="tn">${esc(t.short)}</span><span class="tc">${countIn(t)} processes</span></a></li>`).join("")}</ul>
       </div>
     </div>`;
   const q = document.getElementById("q");
@@ -427,14 +479,16 @@ function render() {
   let m;
   if ((m = /^#\/p\/([a-z0-9-]+)/.exec(h))) return renderProcess(m[1]);
   if ((m = /^#\/t\/([a-z0-9-]+)/.exec(h))) return renderTopic(m[1]);
+  if (/^#\/updates/.test(h)) return renderUpdates();
   if (/^#\/ask/.test(h)) return renderAsk(new URLSearchParams(h.split("?")[1] || ""));
   return renderHome();
 }
 window.addEventListener("hashchange", () => { render(); $main.focus({ preventScroll: true }); });
-$refresh.addEventListener("click", () => refresh(true));
+$refresh.addEventListener("click", () => { refreshUpdates(); refresh(true); });
 document.querySelector(".home").addEventListener("click", () => { query = ""; });
 
-pack = await loadPack();
+[pack, updates] = await Promise.all([loadPack(), loadUpdates()]);
 setStatus();
 render();
 refresh();
+refreshUpdates();

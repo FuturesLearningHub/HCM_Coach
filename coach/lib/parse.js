@@ -4,6 +4,10 @@
 
 export const ACADEMY = "https://hcmacademy-two.vercel.app/";
 
+// HCM Academy topics HCM Coach leaves out. HCM Foundations is replaced in HCM Coach by HCM Updates
+// (a message board, FAQs and things to remember), so its courses are not shown and Ask does not use them.
+export const HIDDEN_TOPICS = ["foundations"];
+
 const ENT = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " ", middot: "·", rarr: "→", larr: "←", mdash: "—", ndash: "–", hellip: "…", rsquo: "’", lsquo: "‘", rdquo: "”", ldquo: "“" };
 export const decode = (s) =>
   s.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (m, e) =>
@@ -184,7 +188,7 @@ export function parseCourse(html, url) {
 export async function buildPack(get, base = ACADEMY, concurrency = 6) {
   const landing = await get(base);
   if (!landing) throw new Error("HCM Academy is not reachable.");
-  const topics = parseLanding(landing);
+  const topics = parseLanding(landing).filter((t) => !HIDDEN_TOPICS.includes(t.id));
   const slugs = [...new Set(topics.flatMap((t) => t.modules.flatMap((m) => m.courses.map((c) => c.slug))))];
   if (slugs.length < 10) throw new Error("HCM Academy's course list did not read correctly.");
   const courses = {};
