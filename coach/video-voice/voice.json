@@ -1,0 +1,16 @@
+{
+  "voice": "Bella - Professional, Bright, Warm (ElevenLabs premade hpp4J3VqNfWAUOO0d1Us)",
+  "model": "eleven_v4",
+  "made": "2026-12-17",
+  "clips": {
+    "intro": "Here's how to install HCM Coach. It takes about five minutes. You need Google Chrome on your work computer, and the HCM Coach zip file.",
+    "unzip": "Step one. Unzip the file. You'll get the HCM Coach folder. Move it somewhere it will stay, like Documents. Chrome runs HCM Coach from this folder, so keep it.",
+    "ext": "Step two. In Chrome's address bar, type chrome, colon, slash, slash, extensions. And press Enter.",
+    "dev": "Step three. Turn on Developer mode, in the top-right corner. Then click Load unpacked.",
+    "folder": "Step four. Choose the HCM Coach folder you unzipped. The folder, not the zip. Then click Select. The HCM Coach card appears, switched on.",
+    "pin": "Step five. Click the puzzle piece next to the address bar. Then click the pin next to HCM Coach. The gold V icon stays on your toolbar.",
+    "open": "Now click the gold V icon. HCM Coach opens in a side panel, next to whatever you're working on. There's nothing else to set up.",
+    "use": "Search for a process, check HCM Updates for the latest news, or ask a question. New processes and updates arrive on their own.",
+    "outro": "That's it. You're ready to use HCM Coach."
+  }
+}

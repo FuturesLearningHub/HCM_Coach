@@ -6,7 +6,7 @@
 // Needs: macOS, Playwright's Chromium (npx playwright install chromium) and ffmpeg (brew install ffmpeg).
 import { chromium } from "playwright";
 import { execFileSync } from "node:child_process";
-import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
@@ -17,6 +17,8 @@ const FOLDER = `hcm-coach-${VERSION}`;
 const work = join(root, "coach", ".stage", "video");
 const OUT = join(root, "downloads", `HCM-Coach-install-video-${VERSION}.mp4`);
 const FPS = 24, W = 1920, H = 1080, VOICE = process.env.VOICE || "Samantha";
+const VOICE_DIR = join(root, "coach", "video-voice");
+const CLIPS = existsSync(join(VOICE_DIR, "voice.json")) ? JSON.parse(readFileSync(join(VOICE_DIR, "voice.json"), "utf8")).clips : {};
 
 rmSync(work, { recursive: true, force: true });
 mkdirSync(join(work, "frames"), { recursive: true });
@@ -76,7 +78,9 @@ try {
 }
 
 // ── 2. Voice ─────────────────────────────────────────────────────────────────
-// Each scene: what the voice says (HCM is spelled out so it is read as letters), the text on screen,
+// The voice is Bella (ElevenLabs), saved in coach/video-voice/<scene>.mp3 with the words it speaks in
+// coach/video-voice/voice.json. A scene whose words changed since falls back to macOS `say` until its
+// clip is made again. Each scene: what the voice says, the text on screen,
 // the picture, and the cursor's clicks (seconds from the start of the scene).
 const ring = (b, at, n = "") => `<div class="ring" data-at="${at}" style="left:${b.l}%;top:${b.t}%;width:${b.w}%;height:${b.h}%">${n ? `<span>${n}</span>` : ""}</div>`;
 const browser = (inner, { url = "", typeAt = null, toolbar = "" } = {}) => `
@@ -91,29 +95,29 @@ const pin = (cls = "", attr = "") => `<svg class="pin ${cls}" ${attr} viewBox="0
 const skeleton = `<div class="page"><div class="sk w60"></div><div class="sk w90"></div><div class="sk w80"></div><div class="sk w40"></div><div class="sk box"></div><div class="sk w70"></div><div class="sk w85"></div></div>`;
 
 const SCENES = [
-  { id: "intro", say: "Here's how to install H C M Coach. It takes about five minutes. You need Google Chrome on your work computer, and the H C M Coach zip file.",
+  { id: "intro", say: "Here's how to install HCM Coach. It takes about five minutes. You need Google Chrome on your work computer, and the HCM Coach zip file.",
     html: `<div class="center"><img class="lockup" src="assets/vu-lockup-white.png" data-at="0.2">
       <p class="eyebrow" data-at="0.5">HCM Academy · How to</p>
       <h1 data-at="0.8">Install <em>HCM Coach</em></h1>
       <p class="lead" data-at="1.6">About 5 minutes. You need Google Chrome and <b>${FOLDER}.zip</b>.</p>
       <img class="appicon" src="assets/v.png" data-at="2.2"></div>` },
   { id: "unzip", step: 1, title: "Unzip the file", body: `Keep the <b>${FOLDER}</b> folder somewhere it will stay, such as Documents.`, note: "Chrome runs HCM Coach from this folder. Don't move or delete it.",
-    say: `Step one. Unzip the file. You get a folder named H C M Coach, one point oh point oh. Move it somewhere it will stay, like Documents. Chrome runs H C M Coach from this folder, so keep it.`,
+    say: "Step one. Unzip the file. You'll get the HCM Coach folder. Move it somewhere it will stay, like Documents. Chrome runs HCM Coach from this folder, so keep it.",
     visual: `<div class="files">
       <div class="file" data-at="0.4">${zipIcon}<span>${FOLDER}.zip</span></div>
       <div class="arrow" data-at="1.3">→</div>
       <div class="file big" data-at="1.6">${folderIcon}<span>${FOLDER}</span></div>
       <div class="docs" data-at="5.2"><span class="lbl">Documents</span><div class="file in">${folderIcon}<span>${FOLDER}</span></div></div></div>` },
   { id: "ext", step: 2, title: "Open Chrome's Extensions page", body: `In the address bar, type <b>chrome://extensions</b> and press Enter.`,
-    say: "Step two. In Chrome's address bar, type chrome, colon, slash slash, extensions. And press Enter.",
+    say: "Step two. In Chrome's address bar, type chrome, colon, slash, slash, extensions. And press Enter.",
     visual: browser(`${skeleton}${shot("ext-off.png", "", 4.3)}`, { url: "chrome://extensions", typeAt: 1.4, toolbar: puzzle }),
     cursor: [{ at: 1.1, sel: ".url" }] },
   { id: "dev", step: 3, title: "Turn on Developer mode, then click Load unpacked", body: "Developer mode is in the top-right corner. Then <b>Load unpacked</b> appears on the left.",
-    say: "Step three. Turn on Developer mode, in the top right corner. Then click, Load unpacked.",
+    say: "Step three. Turn on Developer mode, in the top-right corner. Then click Load unpacked.",
     visual: browser(`${shot("ext-off.png")}${shot("ext-on.png", ring(boxes.dev, 2.6, 1) + ring(boxes.load, 5.0, 2) + `<i class="t-dev" style="left:${boxes.dev.l + boxes.dev.w / 2}%;top:${boxes.dev.t + boxes.dev.h / 2}%"></i><i class="t-load" style="left:${boxes.load.l + boxes.load.w / 2}%;top:${boxes.load.t + boxes.load.h / 2}%"></i>`, 2.45)}`, { url: "chrome://extensions", toolbar: puzzle }),
     cursor: [{ at: 2.3, sel: ".t-dev", click: true }, { at: 4.8, sel: ".t-load", click: true }] },
   { id: "folder", step: 4, title: `Choose the <span style="white-space:nowrap">${FOLDER}</span> folder`, body: "Pick the <b>folder</b>, not the zip, then click <b>Select</b>. The HCM Coach card appears, switched on.",
-    say: "Step four. Choose the H C M Coach folder you unzipped. The folder, not the zip. Then click Select. The H C M Coach card appears, switched on.",
+    say: "Step four. Choose the HCM Coach folder you unzipped. The folder, not the zip. Then click Select. The HCM Coach card appears, switched on.",
     visual: `<div class="dialog" data-at="0.2" data-out="6.6"><div class="dtitle">Select the extension directory</div>
         <div class="dbody"><div class="side"><p>Favorites</p><div>Desktop</div><div class="on">Documents</div><div>Downloads</div></div>
         <div class="list"><div class="row r-folder">${folderIcon}<span>${FOLDER}</span></div><div class="row sel" data-at="2.9" data-fade=".15" data-dy="0">${folderIcon}<span>${FOLDER}</span></div>
@@ -122,19 +126,19 @@ const SCENES = [
       <div class="after" data-at="6.6" data-dy="0">${browser(shot("ext-card.png", ring(boxes.card, 7.4, 3)), { url: "chrome://extensions", toolbar: puzzle })}</div>`,
     cursor: [{ at: 2.8, sel: ".r-folder", click: true }, { at: 5.6, sel: ".b-select", click: true }] },
   { id: "pin", step: 5, title: "Pin HCM Coach to your toolbar", body: "Click the <b>puzzle piece</b> next to the address bar, then the <b>pin</b> next to HCM Coach.",
-    say: "Step five. Click the puzzle piece next to the address bar. Then click the pin next to H C M Coach. The gold V icon stays on your toolbar.",
+    say: "Step five. Click the puzzle piece next to the address bar. Then click the pin next to HCM Coach. The gold V icon stays on your toolbar.",
     visual: `<div class="zoomtool">${browser(skeleton, { url: "oracle cloud hcm", toolbar: `<span class="vwrap" data-at="5.0" data-dy="0"><img class="vtool" src="assets/v.png"><span class="ring round" data-at="5.3" style="left:-9px;top:-9px;width:52px;height:52px"></span></span>${puzzle}<i class="t-puz"></i>` })}
       <div class="menu" data-at="2.2" data-dy="-8"><p>Extensions</p><div class="mrow"><img src="assets/v.png"><span>HCM Coach</span>${pin("grey")}${pin("gold", 'data-at="4.45" data-fade=".15" data-dy="0"')}<i class="t-pin"></i></div></div>
 </div>`,
     cursor: [{ at: 1.9, sel: ".t-puz", click: true }, { at: 4.4, sel: ".t-pin", click: true }] },
   { id: "open", step: "✓", title: "Click the gold V to open it", body: "HCM Coach opens in the side panel, next to whatever you're working on. There's nothing to set up.",
-    say: "Now click the gold V icon. H C M Coach opens in a side panel, next to whatever you're working on. There's nothing else to set up.",
+    say: "Now click the gold V icon. HCM Coach opens in a side panel, next to whatever you're working on. There's nothing else to set up.",
     visual: browser(`${skeleton}<div class="panel" data-at="2.0" data-dx="440" data-dy="0" data-fade=".6"><img src="home.png"></div>`, { url: "oracle cloud hcm", toolbar: `<img class="vtool on t-v" src="assets/v.png">${puzzle}` }),
     cursor: [{ at: 1.5, sel: ".t-v", click: true }] },
   { id: "use", title: "Ready when you need it", body: `<ul class="uses"><li data-at="0.6">Search for any process</li><li data-at="2.4">Read <b>HCM Updates</b> for news, tips and FAQs</li><li data-at="4.6">Ask a question</li><li data-at="6.2">New processes and updates arrive on their own</li></ul>`,
-    say: "Search for a process, check H C M Updates for the latest news, or ask a question. New processes and updates arrive on their own.",
+    say: "Search for a process, check HCM Updates for the latest news, or ask a question. New processes and updates arrive on their own.",
     visual: `<div class="phones"><div class="phone" data-at="0.3"><img src="home.png"></div><div class="phone" data-at="2.4"><img src="updates.png"></div></div>` },
-  { id: "outro", say: "That's it. You're ready to use H C M Coach.",
+  { id: "outro", say: "That's it. You're ready to use HCM Coach.",
     html: `<div class="center"><img class="appicon big" src="assets/v.png" data-at="0.1"><h1 data-at="0.4">You're <em>ready</em>.</h1>
       <p class="lead" data-at="1.0">Full steps and troubleshooting: the <b>Install HCM Coach</b> job aid.</p>
       <img class="lockup" src="assets/vu-lockup-white.png" data-at="1.4"></div>` },
@@ -142,9 +146,24 @@ const SCENES = [
 
 const LEAD = 0.5, TAIL = 0.9;
 let start = 0;
+const voices = [];
 for (const [i, s] of SCENES.entries()) {
-  const aiff = join(work, `v${i}.aiff`);
-  execFileSync("say", ["-v", VOICE, "-r", "178", "-o", aiff, s.say]);
+  let aiff = join(VOICE_DIR, `${s.id}.mp3`);
+  s.k = 1; // the clicks and highlights are timed to the macOS voice; stretch them to the clip's pace
+  if (CLIPS[s.id] === s.say && existsSync(aiff)) {
+    voices.push("Bella");
+    const ref = join(work, `ref${i}.aiff`);
+    execFileSync("say", ["-v", VOICE, "-r", "178", "-o", ref, s.say.replace(/\bHCM\b/g, "H C M")]);
+    const base = Number(/estimated duration: ([\d.]+)/.exec(execFileSync("afinfo", [ref], { encoding: "utf8" }))[1]);
+    const len = Number(/estimated duration: ([\d.]+)/.exec(execFileSync("afinfo", [aiff], { encoding: "utf8" }))[1]);
+    s.k = Math.max(1, +(len / base).toFixed(3));
+  }
+  else {
+    aiff = join(work, `v${i}.aiff`);
+    execFileSync("say", ["-v", VOICE, "-r", "178", "-o", aiff, s.say.replace(/\bHCM\b/g, "H C M")]);
+    voices.push(`${VOICE} (no current Bella clip for "${s.id}")`);
+  }
+  s.file = aiff;
   const info = execFileSync("afinfo", [aiff], { encoding: "utf8" });
   s.voice = Number(/estimated duration: ([\d.]+)/.exec(info)[1]);
   s.dur = +(Math.max(LEAD + s.voice + TAIL, s.min || 0)).toFixed(2);
@@ -248,7 +267,7 @@ em{font-family:Caslon,Georgia,serif;font-style:italic;color:#CFAE70}
 ${SCENES.map(sceneHtml).join("\n")}
 <svg id="cursor" viewBox="0 0 24 24"><path d="M5 2l14 11h-7l4 8-3 1.5-4-8L5 19z" fill="#fff" stroke="#111" stroke-width="1.3" stroke-linejoin="round"/></svg><div id="ripple"></div>
 <script>
-const SC = ${JSON.stringify(SCENES.map((s) => ({ id: s.id, start: s.start, dur: s.dur, cursor: s.cursor || [] })))};
+const SC = ${JSON.stringify(SCENES.map((s) => ({ id: s.id, start: s.start, dur: s.dur, k: s.k, cursor: s.cursor || [] })))};
 const clamp = (x) => Math.max(0, Math.min(1, x)), ease = (x) => 1 - Math.pow(1 - clamp(x), 3), io = (x) => { x = clamp(x); return x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2; };
 const cur = document.getElementById("cursor"), rip = document.getElementById("ripple");
 for (const s of SC) { s.el = document.getElementById(s.id); s.items = [...s.el.querySelectorAll("[data-at]")]; s.types = [...s.el.querySelectorAll("[data-type]")].map((e) => [e, e.textContent]); }
@@ -256,11 +275,12 @@ function center(el, sel) { const r = el.querySelector(sel).getBoundingClientRect
 window.render = (t) => {
   cur.style.opacity = 0; rip.style.opacity = 0;
   for (const s of SC) {
-    const lt = t - s.start;
-    if (lt < 0 || lt >= s.dur) { s.el.style.display = "none"; continue; }
+    const st = t - s.start;
+    if (st < 0 || st >= s.dur) { s.el.style.display = "none"; continue; }
+    const lt = st / s.k; // cue time, at the pace the cues were set for
     s.el.style.display = "";
-    s.el.style.opacity = Math.min(ease(lt / .45), ease((s.dur - lt) / .35));
-    const kb = s.el.querySelector(".kb"); if (kb) kb.style.transform = "scale(" + (1 + .025 * lt / s.dur) + ")";
+    s.el.style.opacity = Math.min(ease(st / .45), ease((s.dur - st) / .35));
+    const kb = s.el.querySelector(".kb"); if (kb) kb.style.transform = "scale(" + (1 + .025 * st / s.dur) + ")";
     for (const e of s.items) {
       const a = +e.dataset.at, f = +(e.dataset.fade || .5), p = ease((lt - a) / f), o = e.dataset.out ? 1 - ease((lt - +e.dataset.out) / .35) : 1;
       e.style.opacity = e.classList.contains("caret") ? (lt >= a && Math.floor(lt * 2) % 2 === 0 ? 1 : 0) : p * o;
@@ -278,7 +298,7 @@ window.render = (t) => {
         [x, y] = to; from = to;
         if (c.click && lt >= c.at && lt < c.at + .55) { const p = (lt - c.at) / .55, r = 14 + 46 * p; rip.style.cssText = "left:" + (x - r) + "px;top:" + (y - r) + "px;width:" + 2 * r + "px;height:" + 2 * r + "px;opacity:" + (1 - p); }
       }
-      cur.style.opacity = Math.min(ease((lt - .3) / .3), ease((s.dur - lt) / .3)); cur.style.left = (x - 10) + "px"; cur.style.top = (y - 4) + "px";
+      cur.style.opacity = Math.min(ease((lt - .3) / .3), ease((s.dur - st) / .3)); cur.style.left = (x - 10) + "px"; cur.style.top = (y - 4) + "px";
     }
   }
 };
@@ -300,10 +320,11 @@ try {
 }
 
 // ── 4. Voice track and MP4 ───────────────────────────────────────────────────
-const inputs = SCENES.flatMap((_, i) => ["-i", join(work, `v${i}.aiff`)]);
+const inputs = SCENES.flatMap((s) => ["-i", s.file]);
 const filter = SCENES.map((s, i) => `[${i}:a]aformat=sample_rates=44100:channel_layouts=mono,adelay=${LEAD * 1000}:all=1,apad=whole_dur=${s.dur}[a${i}]`).join(";")
   + ";" + SCENES.map((_, i) => `[a${i}]`).join("") + `concat=n=${SCENES.length}:v=0:a=1,loudnorm=I=-16:TP=-1.5[out]`;
 execFileSync("ffmpeg", ["-y", "-loglevel", "error", ...inputs, "-filter_complex", filter, "-map", "[out]", "-ar", "44100", join(work, "voice.wav")]);
 execFileSync("ffmpeg", ["-y", "-loglevel", "error", "-framerate", String(FPS), "-i", join(work, "frames", "%05d.jpg"), "-i", join(work, "voice.wav"),
   "-c:v", "libx264", "-preset", "slow", "-crf", "20", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart", "-shortest", OUT]);
+console.log(`  voice: ${[...new Set(voices)].join(", ")}`);
 console.log(`✔ Install HCM Coach ${VERSION} video (${TOTAL.toFixed(1)}s) → ${OUT.replace(root + "/", "")}`);
