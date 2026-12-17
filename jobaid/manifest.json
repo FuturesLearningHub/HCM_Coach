@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "HCM Job Aid",
   "short_name": "HCM Job Aid",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Step-by-step HCM Academy job aids, with videos and screenshots, in a side panel beside Oracle.",
   "minimum_chrome_version": "116",
   "permissions": ["sidePanel", "storage"],
