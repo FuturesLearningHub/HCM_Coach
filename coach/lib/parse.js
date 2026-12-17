@@ -77,10 +77,11 @@ export function parseCourse(html, url) {
   const body = main.inner;
   const slug = /data-slug="([^"]+)"/.exec(main.open)[1];
   const part = (id) => block(body, `<section class="part[^"]*" id="${id}"[^>]*>`, "section")?.inner ?? "";
-  const intro = part("intro"), walk = part("steps"), jobaid = part("jobaid"), check = part("check"), record = part("record");
+  const intro = part("intro"), walk = part("steps"), jobaid = part("jobaid"), record = part("record");
 
-  // HCM Academy's own section labels and headings (the first section, the pre-assessment gate, is not shown).
-  const sections = ["intro", "steps", "check", "jobaid", "record"].map((id) => {
+  // HCM Academy's own section labels and headings. HCM Coach leaves out the pre-assessment gate and the
+  // knowledge check (#check): the coach is for doing the work, not for testing it.
+  const sections = ["intro", "steps", "jobaid", "record"].map((id) => {
     const sec = part(id);
     const h2 = /<h2[^>]*>([\s\S]*?)<\/h2>/.exec(sec)?.[1] ?? "";
     return { id, num: text(/<p class="mono num">([\s\S]*?)<\/p>/.exec(sec)?.[1]), title: text(h2), em: text(/<em>([\s\S]*?)<\/em>/.exec(h2)?.[1]) };
@@ -128,18 +129,6 @@ export function parseCourse(html, url) {
     note: text(/<p class="ja-use">([\s\S]*?)<\/p>/.exec(detail)?.[1]),
   };
 
-  // Check your understanding: each question, its options, the right answer, and the feedback.
-  const quiz = {
-    lead: lead(check),
-    questions: blocks(check, "<fieldset\\b[^>]*>", "fieldset").map((f) => ({
-      q: text(/<legend>(?:<span class="qn">[^<]*<\/span>)?([\s\S]*?)<\/legend>/.exec(f.inner)?.[1]),
-      options: [...f.inner.matchAll(/<label>\s*<input[^>]*\/?>([\s\S]*?)<\/label>/g)].map((m) => text(m[1])),
-      answer: Number(/data-a="(\d+)"/.exec(f.open)?.[1] ?? -1),
-      why: text(/data-why="([^"]*)"/.exec(f.open)?.[1]),
-      hint: text(/data-hint="([^"]*)"/.exec(f.open)?.[1]),
-    })).filter((x) => x.q && x.options.length && x.answer >= 0),
-  };
-
   // Owner and changes.
   const dd = (label) => /<dt>([\s\S]*?)<\/dt>\s*<dd>([\s\S]*?)<\/dd>/g;
   const recl = {};
@@ -181,7 +170,7 @@ export function parseCourse(html, url) {
   }
 
   return { slug, title, crumb, owner, updated, notes, video, about, use, steps, screenshots: detailSteps.length > 0, checks, watch, docs, tables, url,
-    sections, walk: walkSteps, walkLead, beforeLead, quiz, handy, record: courseRecord };
+    sections, walk: walkSteps, walkLead, beforeLead, handy, record: courseRecord };
 }
 
 /** Fetches the live site and builds the pack. `get(url)` returns the page's text, or null when it is missing. */

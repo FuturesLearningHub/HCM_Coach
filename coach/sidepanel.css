@@ -177,19 +177,6 @@ button, input, textarea { font: inherit; color: inherit; }
 .walk label > span:last-child { display: flex; flex-direction: column; gap: 3px; font-size: 14px; }
 .walk label > span:last-child > span { color: var(--muted); }
 .walk input:checked ~ span:last-child b { text-decoration: line-through; text-decoration-color: var(--gold); opacity: .7; }
-.quiz { display: flex; flex-direction: column; gap: 12px; }
-.quiz fieldset { margin: 0; border: 1px solid var(--line); border-radius: var(--r); background: var(--surface); padding: 12px 14px; display: flex; flex-direction: column; gap: 6px; }
-.quiz legend { float: left; width: 100%; padding: 0; margin-bottom: 4px; font-weight: 600; line-height: 1.4; }
-.quiz .qn { display: inline-block; margin-right: 8px; font: 700 .78rem/1 var(--cond); letter-spacing: .08em; color: var(--gold); }
-.quiz label { display: flex; gap: 9px; align-items: flex-start; padding: 7px 8px; border-radius: 8px; cursor: pointer; font-size: 14px; }
-.quiz label:hover { background: var(--gold-08); }
-.quiz input { accent-color: var(--gold); margin-top: 3px; flex: none; }
-.fbk:empty { display: none; }
-.fbk { font-size: 13.5px; padding: 7px 10px; border-radius: 8px; }
-.fbk.good { background: rgba(120,190,120,.12); color: #bfe3bf; }
-.fbk.bad { background: rgba(244,163,154,.1); color: #F4C3BC; }
-.score:empty { display: none; }
-.score { color: var(--gold); font-weight: 600; }
 .jat { font-weight: 600; font-size: 15.5px; color: var(--white); }
 .recl { display: flex; flex-direction: column; gap: 10px; margin: 0; }
 .recl div { display: grid; grid-template-columns: 76px 1fr; gap: 10px; }
@@ -221,3 +208,9 @@ details.chg b { display: block; color: var(--text); font-size: 12.5px; }
 .faqs summary { cursor: pointer; font-weight: 600; list-style-position: outside; }
 .faqs details[open] summary { color: var(--gold); }
 .faqs details p { margin-top: 8px; font-size: 14.5px; color: var(--text); }
+
+/* Follow along: the screenshot under each step of the walk-through */
+.walk.follow { gap: 16px; }
+.walk.follow li { display: flex; flex-direction: column; gap: 8px; }
+.walk.follow .shot { margin-left: 0; }
+.walk.follow li:has(input:checked) .shot { opacity: .55; }

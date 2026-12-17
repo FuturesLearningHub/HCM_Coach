@@ -228,16 +228,22 @@ function renderProcess(slug) {
   if (!c) { location.hash = "#/"; return; }
   remember(slug);
   const topic = pack.topics.find((t) => t.modules.some((m) => m.courses.some((x) => x.slug === slug)));
-  // HCM Academy's sections, in its order, with its labels (the pre-assessment gate is left out).
+  // HCM Academy's sections, in its order, with its labels. The pre-assessment gate and the knowledge check
+  // are left out, so the numbered sections are numbered again: 1 · Intro, 2 · Walk through, 3 · Job aid.
   const S = Object.fromEntries((c.sections ?? []).map((x) => [x.id, x]));
-  const SHORT = { intro: "Intro", steps: "Walk through", check: "Knowledge check", jobaid: "Job aid", record: "Course record" };
+  const SHORT = { intro: "Intro", steps: "Walk through", jobaid: "Job aid", record: "Course record" };
   const label = (id) => (S[id]?.num || SHORT[id]).replace(/^\d+\s*·\s*/, "");
+  let n = 0;
   const heading = (id, fallback) => {
-    const x = S[id] ?? { num: "", title: fallback, em: "" };
+    const x = { ...(S[id] ?? { num: "", title: fallback, em: "" }) };
+    if (/^\d+\s*·/.test(x.num)) x.num = x.num.replace(/^\d+/, String(++n));
     const t = esc(x.title), em = x.em && x.title.includes(x.em) ? t.replace(esc(x.em), `<em>${esc(x.em)}</em>`) : t;
     return `<header class="sech" id="s-${id}">${x.num ? `<p class="num">${esc(x.num)}</p>` : ""}<h2 class="display small">${em}</h2></header>`;
   };
-  const walk = c.walk?.length ? c.walk : c.steps;
+  // Follow along: each step to check off, with its screenshot from the job aid right under it. In HCM Academy
+  // the walk-through and the job aid list the same steps, so the screenshots are matched by position.
+  const walk = (c.walk?.length ? c.walk : c.steps).map((s, i) => ({ ...s, img: c.steps.length === (c.walk?.length || c.steps.length) ? c.steps[i]?.img : "", alt: c.steps[i]?.alt }));
+  const shots = walk.some((s) => s.img);
   const ref = (where) => quickRef(c, where);
   const parts = [
     ["intro", "When to use it.", `
@@ -246,30 +252,24 @@ function renderProcess(slug) {
       ${c.use ? `<p class="use"><b>Use this when</b>${esc(c.use)}</p>` : ""}`],
     ["steps", "Step by step.", `
       ${c.walkLead ? `<p class="muted">${esc(c.walkLead)}</p>` : ""}
-      <ol class="walk">${walk.map((s, i) => `<li><label><input type="checkbox" data-tick="${i}" /><span class="n">${i + 1}</span><span><b>${esc(s.t)}</b>${s.d && s.d !== s.t ? `<span>${esc(s.d)}</span>` : ""}</span></label></li>`).join("")}</ol>
+      <ol class="walk${shots ? " follow" : ""}">${walk.map((s, i) => `<li><label><input type="checkbox" data-tick="${i}" /><span class="n">${i + 1}</span><span><b>${esc(s.t)}</b>${s.d && s.d !== s.t ? `<span>${esc(s.d)}</span>` : ""}</span></label>${s.img ? `
+        <a class="shot" href="${esc(s.img)}" target="_blank" rel="noopener" title="Open full size in a new tab"><img src="${esc(s.img)}" alt="${esc(s.alt || `Screenshot for step ${i + 1}`)}" loading="lazy" /><span class="zoom">Open full size${icon("ext", 12)}</span></a>` : ""}</li>`).join("")}</ol>
       ${ref("steps")}
       ${c.checks.length ? `<section class="box" id="before"><h3 class="boxh">${icon("check")}Before you submit</h3>${c.beforeLead ? `<p class="muted small">${esc(c.beforeLead)}</p>` : ""}${c.checks.map((k) => `<h4>${esc(k.label)}</h4><ul>${k.lines.map((l) => `<li>${esc(l)}</li>`).join("")}</ul>`).join("")}</section>` : ""}
       ${c.watch.length ? `<section class="box warn"><h3 class="boxh">${icon("warn")}Watch-outs</h3><ul>${c.watch.map((w) => `<li>${esc(w)}</li>`).join("")}</ul></section>` : ""}
       ${c.docs.length ? `<section class="docs"><h3 class="boxh">${icon("book")}Official documentation</h3><ul>${c.docs.map((d) => `<li><a href="${esc(d.href)}" target="_blank" rel="noopener">${esc(d.label)}${icon("ext", 12)}</a></li>`).join("")}</ul></section>` : ""}`],
-    ["check", "Check your understanding.", c.quiz?.questions?.length ? `
-      ${c.quiz.lead ? `<p class="muted">${esc(c.quiz.lead)}</p>` : ""}
-      <div class="quiz">${c.quiz.questions.map((q, n) => `
-        <fieldset data-q="${n}"><legend><span class="qn">Q${n + 1}</span>${esc(q.q)}</legend>
-          ${q.options.map((o, i) => `<label><input type="radio" name="q${n}" value="${i}" />${esc(o)}</label>`).join("")}
-          <p class="fbk" aria-live="polite"></p></fieldset>`).join("")}
-        <p class="score" id="score" aria-live="polite"></p></div>` : ""],
     ["jobaid", "Keep it handy.", `
       ${c.handy?.lead ? `<p class="muted">${esc(c.handy.lead)}</p>` : ""}
       <a class="btn ghost block" href="${esc(c.url)}#jobaid" target="_blank" rel="noopener">Print the quick guide or job aid in HCM Academy${icon("ext", 14)}</a>
       ${c.handy?.title ? `<h3 class="jat">${esc(c.handy.title)}</h3>` : ""}
       ${c.handy?.note ? `<p class="muted small">${esc(c.handy.note)}</p>` : ""}
-      <ol class="steps">${c.steps.map((s, i) => `
+      ${shots ? `<p class="muted small">Every step and its screenshot is in <a href="#s-steps" data-jump>${esc(label("steps"))}</a> above.</p>` : `<ol class="steps">${c.steps.map((s, i) => `
         <li class="step">
           <h3><span class="n">${i + 1}</span><span>${esc(s.t)}</span></h3>
           ${s.d && s.d !== s.t ? `<p>${esc(s.d)}</p>` : ""}
           ${s.img ? `<a class="shot" href="${esc(s.img)}" target="_blank" rel="noopener" title="Open full size in a new tab"><img src="${esc(s.img)}" alt="${esc(s.alt || `Screenshot for step ${i + 1}`)}" loading="lazy" /><span class="zoom">Open full size${icon("ext", 12)}</span></a>` : ""}
         </li>`).join("")}
-      </ol>
+      </ol>`}
       ${ref("jobaid")}`],
     ["record", "Owner and changes.", recordPart(c)],
   ].filter(([, , html]) => html.trim());
@@ -286,7 +286,6 @@ function renderProcess(slug) {
       <a class="btn ghost block" href="${esc(c.url)}" target="_blank" rel="noopener">Open the full course in HCM Academy${icon("ext", 14)}</a>
     </article>`;
   $main.querySelectorAll("[data-jump]").forEach((a) => a.addEventListener("click", (e) => { e.preventDefault(); const el = document.getElementById(a.getAttribute("href").slice(1)); el?.scrollIntoView({ behavior: "smooth", block: "start" }); setTimeout(() => el?.scrollIntoView({ block: "start" }), 900); }));
-  wireQuiz(c);
   wireFeedback(c);
   $main.scrollTop = 0;
 }
@@ -298,20 +297,6 @@ function recordPart(c) {
   return `<dl class="recl">${row("Owner", r.owner)}${row("Version", r.version)}${row("Review", r.review)}</dl>
     ${r.changes?.length ? `<details class="chg"><summary>What changed <span class="muted">· ${r.changes.length} ${r.changes.length === 1 ? "change" : "changes"}</span></summary><ul>${r.changes.map((x) => `<li><b>${esc(x.date)}</b>${esc(x.text)}</li>`).join("")}</ul></details>` : ""}
     <p class="muted small">Something out of date? Tell us below with <b>Did these steps work?</b></p>`;
-}
-
-function wireQuiz(c) {
-  const qs = c.quiz?.questions ?? [];
-  const right = new Set();
-  $main.querySelectorAll(".quiz fieldset").forEach((f) => f.addEventListener("change", (e) => {
-    const n = Number(f.dataset.q), q = qs[n], ok = Number(e.target.value) === q.answer;
-    const out = f.querySelector(".fbk");
-    out.className = `fbk ${ok ? "good" : "bad"}`;
-    out.textContent = ok ? `Right. ${q.why}` : `Not quite. ${q.hint || "Look back at the steps."}`;
-    if (ok) right.add(n); else right.delete(n);
-    const score = document.getElementById("score");
-    score.textContent = right.size === qs.length ? `All ${qs.length} right.` : "";
-  }));
 }
 
 function quickRef(c, where) {

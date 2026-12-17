@@ -59,7 +59,7 @@ try {
   await shot("home");
 
   await page.goto(panel("#/p/update-position"));
-  await page.locator(".step").first().waitFor(); await page.waitForTimeout(2500);
+  await page.locator(".walk li .shot").first().waitFor(); await page.waitForTimeout(2500);
   await shot("process");
 
   await page.locator("#fb").scrollIntoViewIfNeeded();
