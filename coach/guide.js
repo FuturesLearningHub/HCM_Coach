@@ -21,8 +21,11 @@ export const ALIASES = [
   { terms: ["bonus", "stipend", "one time payment", "lump sum", "allowance", "relocation", "signing bonus"], slugs: ["additional-compensation", "early-faculty-hire"] },
   { terms: ["not paid", "didn t get paid", "missed pay", "missed payment", "missed paycheck", "short paid", "manual check"], slugs: ["off-cycle-payment", "hcm-role-in-payroll"] },
   { terms: ["timecard", "time card", "timesheet", "time sheet", "hours worked", "overtime", "kronos"], slugs: ["ukg-time-cards"] },
-  { terms: ["pto", "vacation", "sick", "time off"], slugs: ["exempt-time-off", "ukg-time-cards"] },
-  { terms: ["loa", "leave of absence", "medical leave", "fmla", "tmla", "maternity", "paternity", "parental leave"], slugs: ["fmla-tmla-transactions", "leave-workflows"] },
+  { terms: ["pto", "vacation", "sick", "time off"], slugs: ["exempt-time-off", "ukg-time-cards", "absence-records"] },
+  { terms: ["loa", "leave of absence", "medical leave", "fmla", "tmla", "maternity", "paternity", "parental leave"], slugs: ["fmla-tmla-transactions", "leave-status-updates", "leave-workflows"] },
+  { terms: ["leave status", "on leave", "going on leave", "return from leave", "returning from leave", "back from leave", "return to work"], slugs: ["leave-status-updates", "non-exempt-leave"] },
+  { terms: ["std", "short term disability", "disability", "paid parental leave", "ppl", "absence", "absences"], slugs: ["absence-records", "fmla-tmla-transactions"] },
+  { terms: ["hourly", "non exempt", "nonexempt"], slugs: ["non-exempt-leave", "ukg-time-cards"] },
   { terms: ["fte", "part time", "full time", "schedule", "scheduled hours"], slugs: ["change-working-hours"] },
   { terms: ["supervisor", "new manager", "manager change", "change manager", "reports to"], slugs: ["direct-reports"] },
   { terms: ["promote", "promotion", "transfer", "lateral", "new job"], slugs: ["promotions-transfers", "change-assignment"] },
@@ -94,7 +97,15 @@ export const START = {
         { label: "Time off for an exempt employee", go: ["exempt-time-off"] },
         { label: "Reimburse a student's expense", go: ["student-expense-only"] },
       ] } },
-    { label: "A leave of absence", go: ["fmla-tmla-transactions", "leave-workflows"] },
+    { label: "A leave of absence", next: {
+      q: "What about the leave?",
+      choices: [
+        { label: "Someone is starting or returning from an approved leave", go: ["leave-status-updates", "absence-records"] },
+        { label: "Record an FMLA or TMLA leave", go: ["fmla-tmla-transactions"] },
+        { label: "The leave mixes PTO, disability, parental leave or FMLA", go: ["absence-records"] },
+        { label: "An hourly (non-exempt) employee is going on leave", go: ["non-exempt-leave", "leave-status-updates"] },
+        { label: "Who approves a leave, or where it's stuck", go: ["leave-workflows"] },
+      ] } },
     { label: "Costing, documents or reports", next: {
       q: "Which one?",
       choices: [
