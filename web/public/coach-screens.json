@@ -118,6 +118,22 @@
       ]
     },
     {
+      "id": "hiring",
+      "name": "Hiring (Recruiting Activity Center)",
+      "match": [
+        "Recruiting Activity Center",
+        "Offers",
+        "Hiring"
+      ],
+      "slugs": [
+        "create-requisition",
+        "executive-search",
+        "background-checks",
+        "convert-pending-worker",
+        "hire-staff"
+      ]
+    },
+    {
       "id": "pending-workers",
       "name": "Pending Workers",
       "match": [
