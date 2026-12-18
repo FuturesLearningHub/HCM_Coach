@@ -2,10 +2,10 @@
 // Content comes from the live HCM Academy site (lib/parse.js), cached in chrome.storage.local.
 // The bundled content.json is used on first open and whenever the site cannot be reached.
 import { buildPack, ACADEMY } from "./lib/parse.js";
-import { ALIASES, START } from "./guide.js";
 
 const SERVER = "https://hcm-coach.vercel.app";
 const UPDATES_URL = `${SERVER}/coach-updates.json`; // HCM Updates: message board, FAQs, things to remember
+const GUIDE_URL = `${SERVER}/coach-guide.json`; // search words and the "Not sure which process?" questions
 const ISSUE_TO = "pcb@vanderbilt.edu";
 const ISSUE_SUBJECT = "HCM Process Issue";
 const REFRESH_AFTER = 6 * 60 * 60 * 1000; // look for new content at most every 6 hours
@@ -17,6 +17,7 @@ const $refresh = document.getElementById("refresh");
 
 let pack = null;
 let updates = null;
+let guide = { aliases: [], start: null };
 let query = "";
 const chat = { turns: [], busy: false };
 
@@ -122,6 +123,36 @@ async function refreshUpdates() {
   } catch { /* keep the saved copy */ }
 }
 
+// ── Search words and questions (live, like HCM Updates) ──────────────────────
+// Data only, never code: a copy that doesn't pass these checks is ignored and the saved one is kept.
+
+const isStrs = (a) => Array.isArray(a) && a.every((x) => typeof x === "string");
+function okNode(n, depth = 0) {
+  return depth < 5 && n && typeof n.q === "string" && Array.isArray(n.choices) && n.choices.length > 0 && n.choices.every((c) =>
+    c && typeof c.label === "string" && (c.go ? isStrs(c.go) && !c.next : okNode(c.next, depth + 1)));
+}
+const okGuide = (g) => g && Array.isArray(g.aliases) && g.aliases.every((a) => a && isStrs(a.terms) && isStrs(a.slugs)
+  && (a.say === undefined || typeof a.say === "string") && (a.expand === undefined || typeof a.expand === "string")) && okNode(g.start);
+
+async function loadGuide() {
+  const { guide: cached } = await chrome.storage.local.get("guide");
+  if (okGuide(cached)) return cached;
+  return (await fetch(chrome.runtime.getURL("guide.json"))).json();
+}
+
+async function refreshGuide() {
+  try {
+    const res = await fetch(GUIDE_URL, { cache: "no-cache", credentials: "omit" });
+    if (!res.ok) return;
+    const fresh = await res.json();
+    if (!okGuide(fresh)) return;
+    const changed = JSON.stringify(fresh) !== JSON.stringify(guide);
+    guide = fresh;
+    await chrome.storage.local.set({ guide });
+    if (changed && location.hash.startsWith("#/start")) render();
+  } catch { /* keep the saved copy */ }
+}
+
 const fmtDate = (d) => { const t = Date.parse(`${d}T12:00:00`); return Number.isNaN(t) ? d : new Date(t).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" }); };
 const posts = () => [...(updates?.board ?? [])].sort((a, b) => String(b.date).localeCompare(String(a.date)));
 
@@ -152,11 +183,11 @@ function renderUpdates() {
 
 const words = (s) => s.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
 const STOP = new Set(["a", "an", "the", "to", "for", "of", "i", "do", "how", "what", "is", "in", "on", "my", "need", "want", "and", "or", "with", "someone", "someone s"]);
-/** Search titles and steps, plus the everyday and Oracle words in guide.js (ALIASES). */
+/** Search titles and steps, plus the everyday and Oracle words in coach-guide.json. */
 function search(q) {
   let text = ` ${words(q).join(" ")} `;
   const boost = new Map(), notes = [];
-  for (const a of ALIASES) for (const t of a.terms) {
+  for (const a of guide.aliases) for (const t of a.terms) {
     if (!text.includes(` ${t} `)) continue;
     a.slugs.forEach((slug, i) => { if (pack.courses[slug]) boost.set(slug, Math.max(boost.get(slug) ?? 0, 100 - i)); });
     if (a.say && !notes.includes(a.say)) notes.push(a.say);
@@ -423,7 +454,8 @@ document.addEventListener("keydown", (e) => {
 
 function renderStart(path) {
   const idx = path.split("/").filter(Boolean).map(Number);
-  let node = START, choice = null;
+  if (!guide.start) { location.hash = "#/"; return; }
+  let node = guide.start, choice = null;
   const trail = [];
   for (const i of idx) {
     choice = node.choices?.[i];
@@ -482,7 +514,7 @@ function video(c) {
   const v = c.video;
   const frame = v.kind === "file"
     ? `<video controls preload="metadata" src="${esc(v.src)}" title="${esc(v.title)}"></video>`
-    : `<iframe src="${esc(v.src)}" title="Video: ${esc(v.title)}" allow="autoplay; fullscreen; picture-in-picture; encrypted-media" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>`;
+    : `<iframe src="${esc(v.src)}" title="Video: ${esc(v.title)}" allow="autoplay; fullscreen; picture-in-picture; encrypted-media" referrerpolicy="strict-origin-when-cross-origin"></iframe>`;
   return `<figure class="video" id="video"><div class="frame">${frame}</div>
     <figcaption>Training simulation with fictional names; Vanderbilt's screens may differ slightly. <a href="${esc(c.url)}#intro" target="_blank" rel="noopener">Not playing? Watch in HCM Academy</a></figcaption></figure>`;
 }
@@ -639,11 +671,12 @@ function render() {
   return renderHome();
 }
 window.addEventListener("hashchange", () => { render(); $main.focus({ preventScroll: true }); });
-$refresh.addEventListener("click", () => { refreshUpdates(); refresh(true); });
+$refresh.addEventListener("click", () => { refreshUpdates(); refreshGuide(); refresh(true); });
 document.querySelector(".home").addEventListener("click", () => { query = ""; });
 
-[pack, updates] = await Promise.all([loadPack(), loadUpdates()]);
+[pack, updates, guide] = await Promise.all([loadPack(), loadUpdates(), loadGuide()]);
 setStatus();
 render();
 refresh();
 refreshUpdates();
+refreshGuide();
