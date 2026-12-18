@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-17",
+  "updated": "2026-12-18",
   "about": "News, answers to common questions, and things to remember. Edit this file (web/public/coach-updates.json) to change HCM Updates for everyone; HCM Coach picks it up on its own.",
   "board": [
     {
@@ -54,6 +54,26 @@
       "a": "The notifications bell at the top right of Oracle lists approval tasks and FYIs. Notifications also come by email."
     },
     {
+      "q": "I'm not sure which process I need. Where do I start?",
+      "a": "On the home page, click Not sure which process? and answer two quick questions. You can also search in your own words, like \"quit\", \"bonus\" or \"returning from leave\"."
+    },
+    {
+      "q": "Can I follow a process one step at a time?",
+      "a": "Yes. Open the process and click Go step by step. Each step shows its screenshot; use Next and Back, or the ← → keys. If you leave, HCM Coach saves your place on this computer, and the button changes to Pick up at step…"
+    },
+    {
+      "q": "What is Before you submit?",
+      "a": "A short checklist near the end of a process: what to attach and what to check before you submit in Oracle. Tick each item as you go. Not every process has one yet."
+    },
+    {
+      "q": "How do I keep the processes I use most close at hand?",
+      "a": "Click the pin next to a process title. Pinned processes show at the top of the home page. Click the pin again to remove it."
+    },
+    {
+      "q": "Is there a quick way to open HCM Coach?",
+      "a": "Press Alt+Shift+H (Option+Shift+H on a Mac) from any page. To change the keys, go to chrome://extensions/shortcuts."
+    },
+    {
       "q": "Why don't my screens look exactly like the screenshots?",
       "a": "The screenshots and videos come from the HCM Academy training simulation of Oracle HCM, with fictional names. Vanderbilt's screens may differ slightly."
     },
@@ -63,11 +83,15 @@
     },
     {
       "q": "Where do the processes in HCM Coach come from?",
-      "a": "From HCM Academy. When a course changes, HCM Coach updates on its own."
+      "a": "From HCM Academy. When a course changes, or HCM Academy adds a process, HCM Coach picks it up on its own. Click Check for updates at the bottom of HCM Coach to get it now."
+    },
+    {
+      "q": "How do I get the newest HCM Coach?",
+      "a": "New processes and changes arrive on their own. New features, like step by step and pins, need the newest HCM Coach zip: install it the same way as before, replacing the old folder."
     },
     {
       "q": "Can HCM Coach see my Oracle screen?",
-      "a": "No. It can't see, read, or change Oracle or any other page."
+      "a": "No. It can't see, read, or change Oracle or any other page. What it remembers, like your pins and the step you're on, stays on your computer."
     },
     {
       "q": "What shouldn't I type into Ask?",
