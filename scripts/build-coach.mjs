@@ -14,7 +14,7 @@ const content = JSON.parse(readFileSync(join(src, "content.json"), "utf8"));
 rmSync(dist, { recursive: true, force: true });
 mkdirSync(join(dist, "lib"), { recursive: true });
 mkdirSync(join(dist, "assets"), { recursive: true });
-for (const f of ["manifest.json", "background.js", "sidepanel.html", "sidepanel.css", "sidepanel.js", "content.json", "SECURITY.md", "INSTALL.txt"]) cpSync(join(src, f), join(dist, f));
+for (const f of ["manifest.json", "background.js", "sidepanel.html", "sidepanel.css", "sidepanel.js", "guide.js", "content.json", "SECURITY.md", "INSTALL.txt"]) cpSync(join(src, f), join(dist, f));
 cpSync(join(src, "lib", "parse.js"), join(dist, "lib", "parse.js"));
 cpSync(join(root, "web", "public", "coach-updates.json"), join(dist, "updates.json")); // HCM Updates, until the live copy loads
 cpSync(join(root, "extension", "assets", "icons"), join(dist, "icons"), { recursive: true });

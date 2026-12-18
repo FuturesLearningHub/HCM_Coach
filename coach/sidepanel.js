@@ -2,6 +2,7 @@
 // Content comes from the live HCM Academy site (lib/parse.js), cached in chrome.storage.local.
 // The bundled content.json is used on first open and whenever the site cannot be reached.
 import { buildPack, ACADEMY } from "./lib/parse.js";
+import { ALIASES, START } from "./guide.js";
 
 const SERVER = "https://hcm-coach.vercel.app";
 const UPDATES_URL = `${SERVER}/coach-updates.json`; // HCM Updates: message board, FAQs, things to remember
@@ -44,6 +45,9 @@ const ICONS = {
   updates: '<path d="M3 11v2a1 1 0 0 0 1 1h2l5 4V6L6 10H4a1 1 0 0 0-1 1z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/>',
   bulb: '<path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-4 10.5c.8.8 1 1.5 1 2.5h6c0-1 .2-1.7 1-2.5A6 6 0 0 0 12 3z"/>',
   topic: '<rect x="4" y="4" width="16" height="16" rx="3"/>',
+  pin: '<path d="M12 17v5"/><path d="M8 3h8l-1.5 6.5L18 13v2H6v-2l3.5-3.5z"/>',
+  compass: '<circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5z"/>',
+  steps: '<path d="M4 20h4v-4h4v-4h4V8h4"/>',
 };
 const icon = (name, size = 16) => `<svg class="icon" viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name] ?? ICONS.topic}</svg>`;
 const topicIcon = (t) => {
@@ -147,18 +151,38 @@ function renderUpdates() {
 // ── Search ────────────────────────────────────────────────────────────────────
 
 const words = (s) => s.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
+const STOP = new Set(["a", "an", "the", "to", "for", "of", "i", "do", "how", "what", "is", "in", "on", "my", "need", "want", "and", "or", "with", "someone", "someone s"]);
+/** Search titles and steps, plus the everyday and Oracle words in guide.js (ALIASES). */
 function search(q) {
-  const ws = words(q);
-  if (!ws.length) return [];
-  return Object.values(pack.courses).map((c) => {
+  let text = ` ${words(q).join(" ")} `;
+  const boost = new Map(), notes = [];
+  for (const a of ALIASES) for (const t of a.terms) {
+    if (!text.includes(` ${t} `)) continue;
+    a.slugs.forEach((slug, i) => { if (pack.courses[slug]) boost.set(slug, Math.max(boost.get(slug) ?? 0, 100 - i)); });
+    if (a.say && !notes.includes(a.say)) notes.push(a.say);
+    text = text.replace(` ${t} `, a.expand ? ` ${a.expand} ` : " ");
+  }
+  const ws = text.trim().split(" ").filter((w) => w && !STOP.has(w));
+  if (!ws.length && !boost.size) return { list: [], notes };
+  const list = Object.values(pack.courses).map((c) => {
+    const b = boost.get(c.slug) ?? 0;
+    const m = matchScore(c, ws);
+    if (m === null && !b) return null;
+    return { c, score: b + (m ?? 0) };
+  }).filter(Boolean).sort((a, b) => b.score - a.score).map((x) => x.c);
+  return { list, notes };
+}
+function matchScore(c, ws) {
+  if (!ws.length) return 0;
+  {
     const title = c.title.toLowerCase(), use = (c.use || "").toLowerCase();
     const body = [c.headline, c.crumb, ...c.steps.map((s) => `${s.t} ${s.d}`), ...c.watch, ...(c.tables ?? []).flatMap((t) => [t.caption, ...t.rows.flat()])].join(" ").toLowerCase();
     let score = 0;
     for (const w of ws) {
       if (title.includes(w)) score += 10; else if (use.includes(w)) score += 4; else if (body.includes(w)) score += 1; else return null;
     }
-    return { c, score };
-  }).filter(Boolean).sort((a, b) => b.score - a.score).map((x) => x.c);
+    return score;
+  }
 }
 
 function row(c) {
@@ -172,8 +196,11 @@ function row(c) {
 // ── Home: one search box, Ask, big topic tiles ────────────────────────────────
 
 async function renderHome() {
-  const { recent = [] } = await chrome.storage.local.get("recent");
-  const recentCourses = recent.map((s) => pack.courses[s]).filter(Boolean);
+  const { recent = [], pins = [] } = await chrome.storage.local.get(["recent", "pins"]);
+  const pinned = pins.map((s) => pack.courses[s]).filter(Boolean);
+  const recentCourses = recent.filter((s) => !pins.includes(s)).map((s) => pack.courses[s]).filter(Boolean);
+  const shortcut = (await chrome.commands?.getAll?.().catch(() => []))?.find((c) => c.name === "open-coach")?.shortcut;
+  const mini = (c) => `<li><a class="row" href="#/p/${esc(c.slug)}"><span class="rt"><span class="tt">${esc(c.title)}</span></span>${icon("next")}</a></li>`;
   $main.innerHTML = `
     <div class="page home">
       <h1 class="display">What do you <em>need to do</em>?</h1>
@@ -182,10 +209,13 @@ async function renderHome() {
       <div id="results"></div>
       <div id="browse">
         ${posts()[0] ? `<a class="news" href="#/updates">${icon("updates", 20)}<span><span class="lbl">HCM Updates · ${esc(fmtDate(posts()[0].date))}</span><b>${esc(posts()[0].title)}</b></span>${icon("next")}</a>` : ""}
+        <a class="startbtn" href="#/start">${icon("compass", 22)}<span><b>Not sure which process?</b><span>Answer two quick questions</span></span>${icon("next")}</a>
         <a class="askbtn" href="#/ask">${icon("ask", 22)}<span><b>Ask a question</b><span>Answers from the HCM Academy processes</span></span>${icon("next")}</a>
-        ${recentCourses.length ? `<h2 class="eyebrow">${icon("clock", 13)}Recently opened</h2><ul class="rows compact">${recentCourses.map((c) => `<li><a class="row" href="#/p/${esc(c.slug)}"><span class="rt"><span class="tt">${esc(c.title)}</span></span>${icon("next")}</a></li>`).join("")}</ul>` : ""}
+        ${pinned.length ? `<h2 class="eyebrow">${icon("pin", 13)}Pinned</h2><ul class="rows compact">${pinned.map(mini).join("")}</ul>` : ""}
+        ${recentCourses.length ? `<h2 class="eyebrow">${icon("clock", 13)}Recently opened</h2><ul class="rows compact">${recentCourses.map(mini).join("")}</ul>` : ""}
         <h2 class="eyebrow">Browse by topic</h2>
         <ul class="tiles"><li><a class="tile hl" href="#/updates">${icon("updates", 26)}<span class="tn">HCM Updates</span><span class="tc">News, FAQs, reminders</span></a></li>${pack.topics.map((t) => `<li><a class="tile" href="#/t/${esc(t.id)}">${icon(topicIcon(t), 26)}<span class="tn">${esc(t.short)}</span><span class="tc">${countIn(t)} processes</span></a></li>`).join("")}</ul>
+        ${shortcut ? `<p class="muted small tip">Tip: press <kbd>${esc(shortcut)}</kbd> to open HCM Coach from any page.</p>` : ""}
       </div>
     </div>`;
   const q = document.getElementById("q");
@@ -193,11 +223,11 @@ async function renderHome() {
     query = q.value;
     const results = document.getElementById("results"), browse = document.getElementById("browse");
     if (!query.trim()) { results.innerHTML = ""; browse.hidden = false; return; }
-    const found = search(query);
+    const { list: found, notes } = search(query);
     browse.hidden = true;
-    results.innerHTML = found.length
+    results.innerHTML = notes.map((n) => `<p class="note">${esc(n)}</p>`).join("") + (found.length
       ? `<p class="count" role="status">${found.length} ${found.length === 1 ? "process" : "processes"}</p><ul class="rows">${found.map(row).join("")}</ul>`
-      : `<div class="none" role="status"><p>No process matches “${esc(query)}”.</p><a class="btn primary block" href="#/ask?q=${encodeURIComponent(query)}">${icon("ask")}Ask instead</a><button type="button" class="link" id="clear">Clear search</button></div>`;
+      : `<div class="none" role="status"><p>No process matches “${esc(query)}”.</p><a class="btn primary block" href="#/ask?q=${encodeURIComponent(query)}">${icon("ask")}Ask instead</a><a class="link" href="#/start">Answer two quick questions instead</a><button type="button" class="link" id="clear">Clear search</button></div>`);
     document.getElementById("clear")?.addEventListener("click", () => { q.value = ""; show(); q.focus(); });
   };
   q.addEventListener("input", show);
@@ -240,9 +270,7 @@ function renderProcess(slug) {
     const t = esc(x.title), em = x.em && x.title.includes(x.em) ? t.replace(esc(x.em), `<em>${esc(x.em)}</em>`) : t;
     return `<header class="sech" id="s-${id}">${x.num ? `<p class="num">${esc(x.num)}</p>` : ""}<h2 class="display small">${em}</h2></header>`;
   };
-  // Follow along: each step to check off, with its screenshot from the job aid right under it. In HCM Academy
-  // the walk-through and the job aid list the same steps, so the screenshots are matched by position.
-  const walk = (c.walk?.length ? c.walk : c.steps).map((s, i) => ({ ...s, img: c.steps.length === (c.walk?.length || c.steps.length) ? c.steps[i]?.img : "", alt: c.steps[i]?.alt }));
+  const walk = followSteps(c);
   const shots = walk.some((s) => s.img);
   const ref = (where) => quickRef(c, where);
   const parts = [
@@ -255,7 +283,6 @@ function renderProcess(slug) {
       <ol class="walk${shots ? " follow" : ""}">${walk.map((s, i) => `<li><label><input type="checkbox" data-tick="${i}" /><span class="n">${i + 1}</span><span><b>${esc(s.t)}</b>${s.d && s.d !== s.t ? `<span>${esc(s.d)}</span>` : ""}</span></label>${s.img ? `
         <a class="shot" href="${esc(s.img)}" target="_blank" rel="noopener" title="Open full size in a new tab"><img src="${esc(s.img)}" alt="${esc(s.alt || `Screenshot for step ${i + 1}`)}" loading="lazy" /><span class="zoom">Open full size${icon("ext", 12)}</span></a>` : ""}</li>`).join("")}</ol>
       ${ref("steps")}
-      ${c.checks.length ? `<section class="box" id="before"><h3 class="boxh">${icon("check")}Before you submit</h3>${c.beforeLead ? `<p class="muted small">${esc(c.beforeLead)}</p>` : ""}${c.checks.map((k) => `<h4>${esc(k.label)}</h4><ul>${k.lines.map((l) => `<li>${esc(l)}</li>`).join("")}</ul>`).join("")}</section>` : ""}
       ${c.watch.length ? `<section class="box warn"><h3 class="boxh">${icon("warn")}Watch-outs</h3><ul>${c.watch.map((w) => `<li>${esc(w)}</li>`).join("")}</ul></section>` : ""}
       ${c.docs.length ? `<section class="docs"><h3 class="boxh">${icon("book")}Official documentation</h3><ul>${c.docs.map((d) => `<li><a href="${esc(d.href)}" target="_blank" rel="noopener">${esc(d.label)}${icon("ext", 12)}</a></li>`).join("")}</ul></section>` : ""}`],
     ["jobaid", "Keep it handy.", `
@@ -278,15 +305,156 @@ function renderProcess(slug) {
     <article class="page process">
       <nav class="crumbs"><a class="link back" href="#/">${icon("back")}Home</a>${topic ? `<span aria-hidden="true">/</span><a class="link back" href="#/t/${esc(topic.id)}">${esc(topic.short)}</a>` : ""}</nav>
       ${c.crumb ? `<p class="eyebrow">${esc(c.crumb.split("·")[0].trim())}</p>` : ""}
-      <h1 class="display small">${esc(c.title)}</h1>
-      <nav class="jump" aria-label="On this page">${parts.map(([id, f]) => `<a href="#s-${id}" data-jump>${esc(label(id))}</a>`).join("")}<a href="#fb" data-jump>Did it work?</a></nav>
+      <div class="ptitle"><h1 class="display small">${esc(c.title)}</h1><button type="button" class="pinbtn" id="pin" aria-pressed="false" title="Pin to the home page">${icon("pin", 18)}<span class="sr">Pin to the home page</span></button></div>
+      <div class="stepgo" id="stepgo"><a class="btn primary block" href="#/s/${esc(c.slug)}/1">${icon("steps")}Go step by step</a></div>
+      <nav class="jump" aria-label="On this page">${parts.map(([id, f]) => `<a href="#s-${id}" data-jump>${esc(label(id))}</a>`).join("")}${c.checks.length ? `<a href="#before" data-jump>Before you submit</a>` : ""}<a href="#fb" data-jump>Did it work?</a></nav>
       ${parts.map(([id, f, html]) => `<section class="sec">${heading(id, f)}${html}</section>`).join("")}
+      ${gate(c)}
       ${feedback()}
       <a class="askbtn small" href="#/ask?from=${esc(c.slug)}">${icon("ask", 20)}<span><b>Ask about this process</b></span>${icon("next")}</a>
       <a class="btn ghost block" href="${esc(c.url)}" target="_blank" rel="noopener">Open the full course in HCM Academy${icon("ext", 14)}</a>
     </article>`;
   $main.querySelectorAll("[data-jump]").forEach((a) => a.addEventListener("click", (e) => { e.preventDefault(); const el = document.getElementById(a.getAttribute("href").slice(1)); el?.scrollIntoView({ behavior: "smooth", block: "start" }); setTimeout(() => el?.scrollIntoView({ block: "start" }), 900); }));
   wireFeedback(c);
+  wireGate();
+  wirePin(c.slug);
+  chrome.storage.local.get("progress").then(({ progress = {} }) => {
+    const at = progress[c.slug], n = walk.length;
+    if (at > 1 && at <= n) document.getElementById("stepgo").innerHTML = `<a class="btn primary block" href="#/s/${esc(c.slug)}/${at}">${icon("steps")}Pick up at step ${at} of ${n}</a><a class="link small" href="#/s/${esc(c.slug)}/1">Start over at step 1</a>`;
+  });
+  $main.scrollTop = 0;
+}
+
+/** The steps to follow, each with its screenshot from the job aid. HCM Academy's walk-through and job aid
+ * list the same steps, so screenshots are matched by position (only when the two lists are the same length). */
+function followSteps(c) {
+  const base = c.walk?.length ? c.walk : c.steps;
+  const same = c.steps.length === base.length;
+  return base.map((s, i) => ({ ...s, img: same ? c.steps[i]?.img : "", alt: same ? c.steps[i]?.alt : "" }));
+}
+
+function wirePin(slug) {
+  const b = document.getElementById("pin");
+  const show = (on) => { b.setAttribute("aria-pressed", String(on)); b.title = on ? "Pinned. Click to unpin." : "Pin to the home page"; };
+  chrome.storage.local.get("pins").then(({ pins = [] }) => show(pins.includes(slug)));
+  b.addEventListener("click", async () => {
+    const { pins = [] } = await chrome.storage.local.get("pins");
+    const on = !pins.includes(slug);
+    await chrome.storage.local.set({ pins: on ? [slug, ...pins].slice(0, 8) : pins.filter((s) => s !== slug) });
+    show(on);
+  });
+}
+
+// ── Before you submit: the last check, right above "Did these steps work?" ────
+
+function gate(c) {
+  if (!c.checks?.length) return "";
+  let k = 0;
+  return `<section class="gate" id="before" aria-labelledby="gateh">
+    <h2 id="gateh" class="fbh">${icon("check", 18)}Before you submit</h2>
+    ${c.beforeLead ? `<p class="muted small">${esc(c.beforeLead)}</p>` : `<p class="muted small">Check each one, then submit in Oracle.</p>`}
+    ${c.checks.map((g) => /^(attach|check)/i.test(g.label)
+      ? `<h3 class="gl">${esc(g.label)}</h3><ul class="ticks">${g.lines.map((l) => /^To confirm:/.test(l)
+        ? `<li class="tbc">${esc(l)}</li>`
+        : `<li><label><input type="checkbox" data-gate="${k++}" /><span>${esc(l.replace(/\s+Required$/, ""))}${/\sRequired$/.test(l) ? ` <span class="req">Required</span>` : ""}</span></label></li>`).join("")}</ul>`
+      : `<h3 class="gl">${esc(g.label)}</h3><ul class="info">${g.lines.map((l) => `<li${/^To confirm:/.test(l) ? ' class="tbc"' : ""}>${esc(l)}</li>`).join("")}</ul>`).join("")}
+    <p class="ok" id="gateok" hidden>${icon("check")}All checked. Submit it in Oracle, then tell us if the steps worked.</p>
+  </section>`;
+}
+function wireGate() {
+  const boxes = [...$main.querySelectorAll("[data-gate]")];
+  const ok = document.getElementById("gateok");
+  if (!ok) return;
+  $main.querySelector(".gate").addEventListener("change", () => { ok.hidden = !boxes.every((x) => x.checked); });
+}
+
+// ── Step by step: one step at a time, with its screenshot ─────────────────────
+// Where you are is kept on this computer only (chrome.storage.local), so you can pick up where you left off.
+
+function renderStepper(slug, n) {
+  const c = pack.courses[slug];
+  if (!c) { location.hash = "#/"; return; }
+  remember(slug);
+  const walk = followSteps(c);
+  const total = walk.length, hasGate = c.checks?.length > 0;
+  const last = total + (hasGate ? 1 : 0) + 1; // the steps, then Before you submit, then Done
+  n = Math.min(Math.max(1, n || 1), last);
+  const go = (i) => `#/s/${esc(slug)}/${i}`;
+  const pct = Math.round(Math.min(n, total) / total * 100);
+  const isStep = n <= total, isGate = hasGate && n === total + 1, isDone = n === last;
+  const s = isStep ? walk[n - 1] : null;
+  $main.innerHTML = `
+    <div class="page stepper">
+      <nav class="crumbs"><a class="link back" href="#/p/${esc(slug)}">${icon("back")}${esc(c.title)}</a></nav>
+      <div class="prog" role="progressbar" aria-valuemin="0" aria-valuemax="${total}" aria-valuenow="${Math.min(n, total)}" aria-label="Progress"><span style="width:${isStep ? pct : 100}%"></span></div>
+      <p class="eyebrow">${isStep ? `Step ${n} of ${total}` : isGate ? "Before you submit" : "Done"}</p>
+      ${isStep ? `
+        <h1 class="sttl">${esc(s.t)}</h1>
+        ${s.d && s.d !== s.t ? `<p class="std">${esc(s.d)}</p>` : ""}
+        ${s.img ? `<a class="shot big" href="${esc(s.img)}" target="_blank" rel="noopener" title="Open full size in a new tab"><img src="${esc(s.img)}" alt="${esc(s.alt || `Screenshot for step ${n}`)}" /><span class="zoom">Open full size${icon("ext", 12)}</span></a>
+        <p class="fine muted">Training simulation with fictional names; your Oracle screen may differ slightly.</p>` : ""}`
+      : isGate ? `<h1 class="sttl">Check before you submit.</h1>${gate(c).replace(/<h2 [^>]*>[\s\S]*?<\/h2>/, "")}`
+      : `<h1 class="sttl">That's every step.</h1><p class="std">Submit it in Oracle, then track it in <b>Created by Me</b> until it's approved.</p>${feedback()}`}
+      <div class="stnav">
+        ${n > 1 ? `<a class="btn ghost" href="${go(n - 1)}">${icon("back")}Back</a>` : `<a class="btn ghost" href="#/p/${esc(slug)}">${icon("back")}Overview</a>`}
+        ${isDone ? `<a class="btn primary" href="#/p/${esc(slug)}">Back to the process</a>` : `<a class="btn primary" href="${go(n + 1)}">${n === total ? (hasGate ? "Before you submit" : "Finish") : isGate ? "I've checked these" : "Next step"}${icon("next")}</a>`}
+      </div>
+      ${isStep ? `<p class="fine muted center">Use the ← → keys to move between steps.</p>` : ""}
+    </div>`;
+  if (isGate) wireGate();
+  if (isDone) wireFeedback(c);
+  chrome.storage.local.get("progress").then(({ progress = {} }) => {
+    if (isDone) delete progress[slug]; else progress[slug] = Math.min(n, total);
+    chrome.storage.local.set({ progress });
+  });
+  $main.scrollTop = 0;
+}
+document.addEventListener("keydown", (e) => {
+  const m = /^#\/s\/([a-z0-9-]+)\/(\d+)/.exec(location.hash);
+  if (!m || (e.target instanceof Element && e.target.closest("input, textarea, select"))) return;
+  const n = Number(m[2]), c = pack?.courses[m[1]];
+  if (!c) return;
+  const last = followSteps(c).length + (c.checks?.length ? 1 : 0) + 1;
+  if (e.key === "ArrowRight" && n < last) location.hash = `#/s/${m[1]}/${n + 1}`;
+  if (e.key === "ArrowLeft" && n > 1) location.hash = `#/s/${m[1]}/${n - 1}`;
+});
+
+// ── What happened? Two quick questions to the right process ───────────────────
+
+function renderStart(path) {
+  const idx = path.split("/").filter(Boolean).map(Number);
+  let node = START, choice = null;
+  const trail = [];
+  for (const i of idx) {
+    choice = node.choices?.[i];
+    if (!choice) { location.hash = "#/start"; return; }
+    trail.push(choice.label);
+    if (choice.next) { node = choice.next; choice = null; } else break;
+  }
+  const up = idx.length ? `#/start${idx.slice(0, -1).map((i) => `/${i}`).join("")}` : "#/";
+  const here = `#/start${idx.map((i) => `/${i}`).join("")}`;
+  const live = (ch) => ch.go ? ch.go.some((s) => pack.courses[s]) : ch.next.choices.some(live);
+  if (choice?.go) {
+    const found = choice.go.map((s) => pack.courses[s]).filter(Boolean);
+    $main.innerHTML = `
+      <div class="page start">
+        <a class="link back" href="${up}">${icon("back")}Back</a>
+        <p class="eyebrow">${esc(trail.join(" · "))}</p>
+        <h1 class="display small">Start <em>here</em>.</h1>
+        <ul class="rows">${found.slice(0, 1).map(row).join("")}</ul>
+        ${found.length > 1 ? `<h2 class="eyebrow">Also useful</h2><ul class="rows">${found.slice(1).map(row).join("")}</ul>` : ""}
+        <p class="muted small">Not quite it? <a class="link" href="#/ask">Ask a question</a> or <a class="link" href="#/">search all processes</a>.</p>
+      </div>`;
+  } else {
+    $main.innerHTML = `
+      <div class="page start">
+        <a class="link back" href="${up}">${icon("back")}${idx.length ? "Back" : "Home"}</a>
+        ${trail.length ? `<p class="eyebrow">${esc(trail.join(" · "))}</p>` : `<p class="eyebrow">Not sure which process?</p>`}
+        <h1 class="display small">${esc(node.q)}</h1>
+        <ul class="rows">${node.choices.map((ch, i) => live(ch) ? `<li><a class="row" href="${here}/${i}"><span class="rt"><span class="tt">${esc(ch.label)}</span></span>${icon("next")}</a></li>` : "").join("")}</ul>
+        <p class="muted small">None of these? <a class="link" href="#/ask">Ask a question</a>.</p>
+      </div>`;
+  }
   $main.scrollTop = 0;
 }
 
@@ -462,6 +630,8 @@ async function renderAsk(params) {
 function render() {
   const h = location.hash || "#/";
   let m;
+  if ((m = /^#\/s\/([a-z0-9-]+)\/(\d+)/.exec(h))) return renderStepper(m[1], Number(m[2]));
+  if ((m = /^#\/start((?:\/\d+)*)/.exec(h))) return renderStart(m[1]);
   if ((m = /^#\/p\/([a-z0-9-]+)/.exec(h))) return renderProcess(m[1]);
   if ((m = /^#\/t\/([a-z0-9-]+)/.exec(h))) return renderTopic(m[1]);
   if (/^#\/updates/.test(h)) return renderUpdates();

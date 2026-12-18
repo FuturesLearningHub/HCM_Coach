@@ -145,7 +145,8 @@ export function parseCourse(html, url) {
   const checks = blocks(before, '<div>', "div").map((b) => ({
     label: text(/<h4>([\s\S]*?)<\/h4>/.exec(b.inner)?.[1]),
     lines: [
-      ...[...b.inner.matchAll(/<p(?: class="tbc")?>([\s\S]*?)<\/p>/g)].map((m) => text(m[1])),
+      // A "To confirm" note is a draft placeholder, kept as "To confirm: …" so it is never mistaken for a check.
+      ...[...b.inner.matchAll(/<p( class="tbc")?>([\s\S]*?)<\/p>/g)].map((m) => text(m[1] ? m[2].replace(/<\/b>\s*/, ":</b> ") : m[2])),
       ...items(b.inner).map(text),
     ].filter(Boolean),
   })).filter((c) => c.label && c.lines.length);
