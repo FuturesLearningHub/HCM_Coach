@@ -1,0 +1,71 @@
+# HCM Coach 2.0 (pilot): what it can and cannot do
+
+For VUIT and other reviewers. HCM Coach 2.0 is HCM Coach 1.0 plus an optional **screen guide** for Oracle.
+With the screen guide off, which is the default, 2.0 behaves exactly like 1.0: it cannot see or change any web page.
+
+## The screen guide in one paragraph
+When a person turns on **Guide me on the Oracle screen**, Chrome asks them to allow one site,
+`ecsr.fa.us2.oraclecloud.com`. HCM Coach then runs one small script, `oracle.js` (about 200 lines), on that site only.
+The script compares the page's title, field labels and button names with HCM Coach's own lists, on the computer.
+It sends HCM Coach's side panel only items from those lists: which known screen this is, which known field was
+clicked into, and which of the step's own words are on the screen. It never reads what is in a field, never takes
+a screenshot, never saves or sends anything from the page, and never clicks or types. The only change it makes to
+the page is the gold "Show me where" ring, drawn when the person asks for it.
+
+## What it does with the screen guide on
+| Feature | What the script looks at, on the computer | What leaves the page (to the side panel only) |
+|---|---|---|
+| **You're on…** | The page title and the main heading | The id of a matching screen from HCM Coach's list (`coach-screens.json`), or nothing |
+| **Field tips** | The label of the field the person clicks into | That label, only if it is on HCM Coach's list (field names in the HCM Academy steps), or nothing |
+| **Show me where** | Names of buttons, links, tabs and field labels | Which of the step's own words were found; the ring is drawn on the page |
+
+Values are never read. The script doesn't look at what is in a field at all. A button's own caption is the only
+value it reads. Names, person numbers, pay and dates on the page can appear in a title or heading, but they are only
+compared with HCM Coach's lists and are never sent, stored or logged. The test below checks this.
+
+## Permissions
+| Permission | Why |
+|---|---|
+| `sidePanel` | To open in Chrome's side panel |
+| `storage` | To keep, on this computer only: the last copy of the processes, recently opened and pinned processes, the step you're on, the processes you confirmed worked, the Ask access code, the screen guide switch and HCM Coach's lists of Oracle names |
+| `scripting` | To start `oracle.js` on the Oracle site when the screen guide is turned on, and to stop it when it is turned off |
+| Optional: `https://ecsr.fa.us2.oraclecloud.com/*` | Asked for only when the person turns on the screen guide. Given back when they turn it off. Not used for anything else |
+
+No `cookies`, `tabs`, `webRequest`, `history`, `<all_urls>` or `activeTab`. HCM Coach never sees the Oracle sign-in.
+Chrome keeps it, as before. Chrome shows HCM Coach the address of an open tab only when that tab is on the Oracle site.
+
+## Network: unchanged from 1.0, plus one list
+| Address | What for | What is sent |
+|---|---|---|
+| `hcmacademy-two.vercel.app` | Reads the HCM Academy pages and screenshots | Nothing but the page requests |
+| `player.vimeo.com` | Plays the process videos | The video request |
+| `hcm-coach.vercel.app` | HCM Updates, search words, Oracle screen names (`coach-screens.json`), and Ask | Page requests; for Ask, the question typed, the open process's name, the last few chat messages, and the access code |
+
+The screen guide sends nothing over the network. Nothing from an Oracle page ever reaches any of these addresses.
+
+## How to check it (about 10 minutes)
+1. **manifest.json**: three permissions; the Oracle site is under `optional_host_permissions`; no `content_scripts`.
+2. **Off by default**: install it, open Oracle. chrome://extensions › HCM Coach 2.0 › Details › Site access shows no
+   site. Nothing runs on Oracle.
+3. **Turn it on**: Home › Screen guide › Guide me on the Oracle screen. Chrome's own prompt names the one site.
+4. **Read `oracle.js`**: every message it sends is listed at the top of the file, and every one carries only an item
+   from HCM Coach's own lists.
+5. **Watch the traffic**: on an Oracle page, DevTools › Network, then use the screen guide. HCM Coach adds no requests to the page.
+   Right-click the side panel › Inspect › Network: only the addresses in the table above.
+6. **Turn it off**: the switch gives the site back to Chrome and stops the script. Site access shows no site again.
+
+## Tested
+An automated test puts a mock Oracle page, with a fictional name, person number, SSN, salary, dates and comments, at the
+real Oracle address. It turns the screen guide on, uses all three features, and records every message the page script sends.
+None of the fictional details appear in any message. It then turns the guide off and checks that nothing runs or is sent.
+
+## Known limits (pilot)
+- The screen names and field labels are a starter list from the HCM Academy steps. They need checking against
+  Vanderbilt's Oracle screens. The screen names update from `coach-screens.json` without a reinstall.
+- Oracle's quarterly updates can rename buttons or fields. The screen guide then finds less. It never does anything
+  else differently.
+- Loaded unpacked, the extension is unsigned and anyone who can edit the folder can change it. For more than a pilot,
+  install it through the Chrome Web Store (private to Vanderbilt) or Google Admin.
+
+## How to remove it
+chrome://extensions › HCM Coach 2.0 › Remove. This deletes the extension and everything it stored.

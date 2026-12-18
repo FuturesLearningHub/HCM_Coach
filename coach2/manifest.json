@@ -1,0 +1,45 @@
+{
+  "manifest_version": 3,
+  "name": "HCM Coach 2.0",
+  "short_name": "HCM Coach 2.0",
+  "version": "2.0.0",
+  "description": "Step-by-step help for every HCM process, from HCM Academy, in a side panel beside Oracle. Optional screen guide: shows which process fits the Oracle screen, field tips, and where to click.",
+  "minimum_chrome_version": "116",
+  "permissions": [
+    "sidePanel",
+    "storage",
+    "scripting"
+  ],
+  "optional_host_permissions": [
+    "https://ecsr.fa.us2.oraclecloud.com/*"
+  ],
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "side_panel": {
+    "default_path": "sidepanel.html"
+  },
+  "action": {
+    "default_title": "Open HCM Coach 2.0",
+    "default_icon": {
+      "16": "icons/16.png",
+      "48": "icons/48.png",
+      "128": "icons/128.png"
+    }
+  },
+  "icons": {
+    "16": "icons/16.png",
+    "48": "icons/48.png",
+    "128": "icons/128.png"
+  },
+  "commands": {
+    "open-coach": {
+      "suggested_key": {
+        "default": "Alt+Shift+H",
+        "mac": "Alt+Shift+H"
+      },
+      "description": "Open HCM Coach 2.0"
+    }
+  }
+}

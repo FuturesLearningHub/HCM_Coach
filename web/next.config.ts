@@ -9,10 +9,10 @@ const nextConfig: NextConfig = {
   // npm workspace: the lockfile and node_modules live one level up.
   turbopack: { root: path.resolve(__dirname, "..") },
   outputFileTracingRoot: path.resolve(__dirname, ".."),
-  // HCM Coach (the extension) reads HCM Updates and its search words and questions from these files.
+  // HCM Coach (the extension) reads HCM Updates, its search words and questions, and (2.0) Oracle screen names from these files.
   async headers() {
     const live = [{ key: "Access-Control-Allow-Origin", value: "*" }, { key: "Cache-Control", value: "public, max-age=0, must-revalidate" }];
-    return ["/coach-updates.json", "/coach-guide.json"].map((source) => ({ source, headers: live }));
+    return ["/coach-updates.json", "/coach-guide.json", "/coach-screens.json"].map((source) => ({ source, headers: live }));
   },
 };
 

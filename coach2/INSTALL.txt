@@ -1,0 +1,37 @@
+How to install HCM Coach 2.0.0 (pilot)
+
+1. Unzip this file. You get a folder named "hcm-coach-2.0.0". Keep it somewhere it will stay (for example Documents).
+2. In Chrome, go to chrome://extensions
+3. Turn on "Developer mode" (top right).
+4. Click "Load unpacked" and choose the "hcm-coach-2.0.0" folder.
+5. Click the puzzle-piece icon in Chrome's toolbar and pin HCM Coach 2.0.
+6. Click the gold V icon. HCM Coach 2.0 opens in a side panel beside Oracle.
+
+Have HCM Coach 1.0 too? Both can be installed. To avoid two icons, turn 1.0 off on chrome://extensions.
+
+The screen guide (new in 2.0, off until you turn it on)
+- Home > Screen guide > "Guide me on the Oracle screen". Chrome asks you to allow one site:
+  ecsr.fa.us2.oraclecloud.com. Allow it.
+- With Oracle open in the same window:
+  You're on...    shows which processes fit the Oracle screen you're on.
+  Field tips      click into a field HCM Academy has a step for, and its tip shows in the panel.
+  Show me where   in Go step by step, rings the button or field for that step on the Oracle screen.
+                  Click the ringed item, or press Esc, to put the ring away.
+- It never reads what is in a field, never takes screenshots, and never sends anything from Oracle.
+- Turn it off on the same page. That also gives the site back to Chrome.
+
+Using it
+- Search in your own words, or click "Not sure which process?", or pick a topic.
+- A process has the same sections as its HCM Academy course: Intro (with the video), Walk through
+  (each step with its screenshot), Job aid and Course record. "Go step by step" shows one step at a time.
+- Before you submit: tick the checks, then tell us whether the steps worked. "No" opens a new Outlook
+  email to pcb@vanderbilt.edu with the subject "HCM Process Issue" and the process filled in.
+- Pin the processes you use most. Alt+Shift+H (Option+Shift+H on a Mac) opens HCM Coach.
+- Ask answers questions from the HCM Academy processes only. Don't type names, IDs or other personal details.
+
+Updates
+Processes come from HCM Academy and update by themselves, as do HCM Updates, the search words and
+the Oracle screen names (at most every 6 hours, or "Check for updates" at the bottom).
+New features need a new zip.
+
+See SECURITY.md in this folder for what it can and cannot do.

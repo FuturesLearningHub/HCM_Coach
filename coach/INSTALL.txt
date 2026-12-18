@@ -12,17 +12,18 @@ Already have HCM Coach 0.5.0 (or Coachmark)? On chrome://extensions, click Remov
 older card so you don't have two HCM Coach icons.
 
 Using it
-- Search, or pick a topic, then open a process. It has the same sections as its HCM Academy course:
-  Intro (with the video), Walk through, Knowledge check, Job aid (a screenshot for every step) and
-  Course record. Click a screenshot to see it full size.
+- Search in your own words, or click "Not sure which process?", or pick a topic. A process has the same
+  sections as its HCM Academy course: Intro (with the video), Walk through (each step with its screenshot;
+  click one to see it full size), Job aid and Course record. "Go step by step" shows one step at a time.
+- Pin the processes you use most. Alt+Shift+H (Option+Shift+H on a Mac) opens HCM Coach.
 - At the end of each process, tell us whether the steps worked. "No" opens a new Outlook email
   (in a browser tab) to pcb@vanderbilt.edu with the subject "HCM Process Issue" and the process filled in.
 - Ask answers questions from the HCM Academy processes only. It needs your access code once.
   Don't type names, IDs or other personal details.
 
 Updates
-Processes come from HCM Academy and update by themselves (at most every 6 hours, or
-"Check for updates" at the bottom). With no internet, the last copy still opens;
+Processes come from HCM Academy and update by themselves, as do HCM Updates and the search words
+(at most every 6 hours, or "Check for updates" at the bottom). New features need a new zip. With no internet, the last copy still opens;
 videos, screenshots and Ask need internet.
 
 See SECURITY.md in this folder for what it can and cannot do.

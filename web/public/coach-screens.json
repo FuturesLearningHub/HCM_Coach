@@ -1,0 +1,260 @@
+{
+  "updated": "2026-12-18",
+  "about": "HCM Coach 2.0 screen guide: Oracle screen names and the processes that fit each one. HCM Coach compares these names with the Oracle page title and main heading, on the computer, and shows \"You're on\u2026\". Edit this file (web/public/coach-screens.json) and push; HCM Coach 2.0 picks it up on its own. More specific screens go first: the first match wins. Names are a starter list from the HCM Academy steps; check them against Vanderbilt's Oracle.",
+  "screens": [
+    {
+      "id": "terminate",
+      "name": "Terminate Employment",
+      "match": [
+        "Terminate Employment",
+        "Termination"
+      ],
+      "slugs": [
+        "voluntary-termination",
+        "involuntary-termination",
+        "reduction-in-force",
+        "end-assignment-vs-terminate",
+        "offboarding-requirements"
+      ]
+    },
+    {
+      "id": "change-salary",
+      "name": "Change Salary",
+      "match": [
+        "Change Salary"
+      ],
+      "slugs": [
+        "change-salary"
+      ]
+    },
+    {
+      "id": "change-working-hours",
+      "name": "Change Working Hours",
+      "match": [
+        "Change Working Hours"
+      ],
+      "slugs": [
+        "change-working-hours"
+      ]
+    },
+    {
+      "id": "change-manager",
+      "name": "Change Manager / Direct Reports",
+      "match": [
+        "Change Manager",
+        "Direct Reports"
+      ],
+      "slugs": [
+        "direct-reports"
+      ]
+    },
+    {
+      "id": "change-assignment",
+      "name": "Change Assignment",
+      "match": [
+        "Change Assignment"
+      ],
+      "slugs": [
+        "change-assignment",
+        "leave-status-updates",
+        "non-exempt-leave",
+        "student-faculty-changes",
+        "end-assignment-vs-terminate"
+      ]
+    },
+    {
+      "id": "add-assignment",
+      "name": "Add Assignment",
+      "match": [
+        "Add Assignment"
+      ],
+      "slugs": [
+        "add-assignment",
+        "student-workers"
+      ]
+    },
+    {
+      "id": "work-relationship",
+      "name": "Create Work Relationship",
+      "match": [
+        "Create Work Relationship",
+        "Add Work Relationship"
+      ],
+      "slugs": [
+        "add-assignment",
+        "hire-interns",
+        "student-workers"
+      ]
+    },
+    {
+      "id": "positions",
+      "name": "Positions",
+      "match": [
+        "Create Position",
+        "Edit Position",
+        "Update Position",
+        "Positions"
+      ],
+      "slugs": [
+        "create-position",
+        "update-position",
+        "create-position-faculty",
+        "ferdc",
+        "emeritus"
+      ]
+    },
+    {
+      "id": "requisition",
+      "name": "Job Requisitions",
+      "match": [
+        "Create Job Requisition",
+        "Job Requisition",
+        "Job Requisitions"
+      ],
+      "slugs": [
+        "create-requisition",
+        "executive-search",
+        "background-checks"
+      ]
+    },
+    {
+      "id": "pending-workers",
+      "name": "Pending Workers",
+      "match": [
+        "Pending Workers",
+        "Convert Pending Worker"
+      ],
+      "slugs": [
+        "convert-pending-worker",
+        "hire-staff"
+      ]
+    },
+    {
+      "id": "hire",
+      "name": "Hire an Employee",
+      "match": [
+        "Hire an Employee"
+      ],
+      "slugs": [
+        "hire-faculty",
+        "early-faculty-hire",
+        "hire-staff"
+      ]
+    },
+    {
+      "id": "nonworker",
+      "name": "Add a Nonworker",
+      "match": [
+        "Add a Nonworker",
+        "Add Nonworker",
+        "New Person"
+      ],
+      "slugs": [
+        "hire-non-worker",
+        "hire-interns",
+        "student-expense-only"
+      ]
+    },
+    {
+      "id": "costing",
+      "name": "Costing for Persons",
+      "match": [
+        "Costing for Persons",
+        "Costing"
+      ],
+      "slugs": [
+        "enter-edit-costing",
+        "costing-fundamentals"
+      ]
+    },
+    {
+      "id": "documents",
+      "name": "Document Records",
+      "match": [
+        "Document Records",
+        "Add Document Record"
+      ],
+      "slugs": [
+        "add-document-record",
+        "what-to-attach"
+      ]
+    },
+    {
+      "id": "compensation",
+      "name": "Individual Compensation",
+      "match": [
+        "Individual Compensation",
+        "Compensation"
+      ],
+      "slugs": [
+        "additional-compensation"
+      ]
+    },
+    {
+      "id": "absences",
+      "name": "Absences",
+      "match": [
+        "Add Absence",
+        "Existing Absences",
+        "Absence Balance",
+        "Absences"
+      ],
+      "slugs": [
+        "fmla-tmla-transactions",
+        "absence-records",
+        "exempt-time-off",
+        "leave-workflows"
+      ]
+    },
+    {
+      "id": "employment-info",
+      "name": "Employment Info",
+      "match": [
+        "Employment Info",
+        "Employment Information",
+        "Employment Details"
+      ],
+      "slugs": [
+        "change-assignment",
+        "change-salary",
+        "rehire-eligibility",
+        "end-assignment-vs-terminate"
+      ]
+    },
+    {
+      "id": "person-management",
+      "name": "Person Management",
+      "match": [
+        "Person Management"
+      ],
+      "slugs": [
+        "off-cycle-payment"
+      ]
+    },
+    {
+      "id": "additional-info",
+      "name": "Additional Person Info",
+      "match": [
+        "Additional Person Info"
+      ],
+      "slugs": [
+        "convert-pending-worker",
+        "background-checks"
+      ]
+    },
+    {
+      "id": "reports",
+      "name": "Reports and Analytics",
+      "match": [
+        "Reports and Analytics",
+        "Analytics",
+        "Catalog"
+      ],
+      "slugs": [
+        "bi-intro-playbook",
+        "reporting-201",
+        "reporting-301"
+      ]
+    }
+  ]
+}
