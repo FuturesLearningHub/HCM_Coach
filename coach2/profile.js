@@ -3,8 +3,7 @@
 // when you finish a process, get stuck on a step, take the quiz or rate the steps. Skip, and HCM Coach works the same.
 import { getProfile, setProfile } from "./usage.js";
 
-export const ROLES = ["HR partner", "Department or business unit administrator", "Hiring manager", "Line manager",
-  "Central HR (HRIS, PCB, Compensation, Payroll)", "Other"];
+export const ROLES = ["HCM", "FUM", "CBO", "Recruiter", "CA", "PCB Team"];
 const clean = (s, m) => String(s ?? "").replace(/[\u0000-\u001f<>]/g, " ").replace(/\s+/g, " ").trim().slice(0, m);
 
 export async function renderProfile($main, { esc, icon, first, done }) {

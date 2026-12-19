@@ -26,7 +26,7 @@ no email, nothing typed into search or Ask. People who skipped send nothing name
 Sample body (posted as `text/plain`, so the browser sends it without a preflight):
 
 ```json
-{"event":"stuck","name":"Pat Example","role":"HR partner","department":"Vanderbilt Libraries",
+{"event":"stuck","name":"Pat Example","role":"HCM","department":"Vanderbilt Libraries",
  "process":"voluntary-termination","processName":"Voluntary termination","step":5,
  "stepText":"Action: Resignation. Type: Voluntary. Reason: Voluntary Separation. Then Continue.",
  "minutes":null,"score":null,"total":null,"stars":null,"when":"2026-12-19T15:04:05.000Z","version":"2.0.0"}
