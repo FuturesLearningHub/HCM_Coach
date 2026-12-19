@@ -50,6 +50,29 @@ function Daily({ rows }: { rows: Data["byDay"] }) {
   </div>;
 }
 
+// The headlines, in plain sentences, for someone with a minute.
+function Glance({ data }: { data: Data }) {
+  const t = data.totals, lines: { k: string; text: React.ReactNode; warn?: boolean }[] = [];
+  const perDay = data.byDay.length ? Math.round((t.opens / data.byDay.length) * 10) / 10 : 0;
+  const half = Math.floor(data.byDay.length / 2), a = data.byDay.slice(0, half), b = data.byDay.slice(half);
+  const sum = (r: Data["byDay"]) => r.reduce((s, x) => s + x.starts, 0);
+  const trend = half >= 3 && sum(a) ? Math.round(((sum(b) - sum(a)) / sum(a)) * 100) : null;
+  lines.push({ k: "use", text: <>On average <b>{perDay}</b> {perDay === 1 ? "computer" : "computers"} a day opened HCM Coach, and people started <b>{t.starts}</b> {t.starts === 1 ? "process" : "processes"}{trend !== null && <> ({trend >= 0 ? "up" : "down"} <b>{Math.abs(trend)}%</b> on the first half of this period)</>}.</> });
+  if (t.starts) lines.push({ k: "done", text: <><b>{pct(t.finishes, t.starts)}</b> of processes started were finished ({t.finishes} of {t.starts}).</>, warn: t.finishes / t.starts < 0.5 });
+  const worst = [...data.steps].sort((x, y) => y.total - x.total)[0];
+  if (worst && worst.total) lines.push({ k: "step", warn: true, text: <>Biggest sticking point: <b>{title(worst.p)}, step {worst.n}</b>. {worst.total} {worst.total === 1 ? "time" : "times"} people stopped, left Oracle or couldn&apos;t find it there.</> });
+  const rated = data.processes.filter((p) => p.avgStars !== null && p.ratings >= 1).sort((x, y) => (x.avgStars! - y.avgStars!));
+  if (t.avgStars !== null) lines.push({ k: "stars", text: <>Average rating <b>{t.avgStars.toFixed(1)} of 5</b> from {t.ratings} {t.ratings === 1 ? "rating" : "ratings"}{rated[0] && rated[0].avgStars! < 4 && <>; lowest is <b>{title(rated[0].p)}</b> at {rated[0].avgStars!.toFixed(1)}</>}.</>, warn: t.avgStars < 3.5 });
+  const quiz = data.processes.filter((p) => p.quizPct !== null);
+  if (quiz.length) { const q = Math.round(quiz.reduce((s, p) => s + p.quizPct! * p.quizTaken, 0) / Math.max(1, quiz.reduce((s, p) => s + p.quizTaken, 0))); lines.push({ k: "quiz", text: <>People answered <b>{q}%</b> of end-of-process questions right.</>, warn: q < 70 }); }
+  if (t.search0) lines.push({ k: "search", warn: true, text: <><b>{t.search0}</b> {t.search0 === 1 ? "search" : "searches"} found nothing: HCM Academy may be missing something people look for.</> });
+  return <Section title="At a glance">
+    <ul style={{ listStyle: "none", margin: 0, padding: 0, display: "grid", gap: 10, fontSize: 15, lineHeight: 1.45 }}>
+      {lines.map((l) => <li key={l.k} style={{ display: "flex", gap: 10 }}><span aria-hidden style={{ flex: "none", width: 8, height: 8, marginTop: 8, borderRadius: 4, background: l.warn ? C.low : C.gold }} /><span>{l.text}</span></li>)}
+    </ul>
+  </Section>;
+}
+
 export default function Engagement() {
   const [code, setCode] = useState(""), [saved, setSaved] = useState("");
   const [data, setData] = useState<Data | null>(null), [error, setError] = useState(""), [busy, setBusy] = useState(false);
@@ -68,12 +91,12 @@ export default function Engagement() {
   }
   const procs = useMemo(() => data?.processes ?? [], [data]);
 
-  const page: React.CSSProperties = { minHeight: "100vh", background: C.bg, color: C.text, fontFamily: "system-ui, -apple-system, Segoe UI, sans-serif", padding: "28px 24px" };
+  const page: React.CSSProperties = { background: C.bg, color: C.text, fontFamily: "system-ui, -apple-system, Segoe UI, sans-serif", padding: "28px 24px" };
   const pill = (on: boolean): React.CSSProperties => ({ padding: "6px 12px", borderRadius: 999, border: `1px solid ${on ? C.gold : C.line}`, background: on ? "rgba(207,174,112,.15)" : "transparent", color: C.text, cursor: "pointer", fontSize: 13 });
 
   if (!data) return (
     <main style={page}><div style={{ maxWidth: 420, margin: "10vh auto" }}>
-      <p style={{ color: C.gold, fontSize: 12, letterSpacing: 2, fontWeight: 700 }}>HCM COACH</p>
+      
       <h1 style={{ fontSize: 26, margin: "4px 0 8px" }}>Engagement</h1>
       <p style={{ color: C.muted, fontSize: 14 }}>How HCM Coach is used: processes started and finished, where steps fail, quiz results and ratings. Enter the admin code.</p>
       <form onSubmit={(e) => { e.preventDefault(); void load(code.trim(), days); }} style={{ display: "flex", gap: 8, marginTop: 16 }}>
@@ -89,7 +112,7 @@ export default function Engagement() {
     <main style={page}><div style={{ maxWidth: 1080, margin: "0 auto" }}>
       <div style={{ display: "flex", alignItems: "end", justifyContent: "space-between", gap: 16, flexWrap: "wrap", marginBottom: 16 }}>
         <div>
-          <p style={{ color: C.gold, fontSize: 12, letterSpacing: 2, fontWeight: 700 }}>HCM COACH</p>
+          
           <h1 style={{ fontSize: 28, margin: "4px 0 0" }}>Engagement</h1>
         </div>
         <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }} role="group" aria-label="View">
@@ -103,6 +126,8 @@ export default function Engagement() {
           {[7, 30, 90, 365].map((d) => <button key={d} style={pill(days === d)} aria-pressed={days === d} onClick={() => setDays(d)}>{d === 365 ? "Last year" : `Last ${d} days`}</button>)}
           <span style={{ color: C.muted, fontSize: 12, marginLeft: 8 }}>{busy ? "Loading…" : `Since ${data.since}. No names: counts by process and step.`}</span>
         </div>
+
+        <Glance data={data} />
 
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))", gap: 12, marginBottom: 16 }}>
           <Kpi label="Computers using it, a day" value={data.byDay.length ? Math.round(t.opens / data.byDay.length * 10) / 10 : 0} sub={`${t.opens} opens in all`} />

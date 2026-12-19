@@ -60,13 +60,13 @@ export default function Ratings() {
   }, [shown]);
   const maxWeek = Math.max(1, ...weeks.map(([, l]) => l.length));
 
-  const page: React.CSSProperties = { minHeight: "100vh", background: C.bg, color: C.text, fontFamily: "system-ui, -apple-system, Segoe UI, sans-serif", padding: "32px 24px" };
+  const page: React.CSSProperties = { background: C.bg, color: C.text, fontFamily: "system-ui, -apple-system, Segoe UI, sans-serif", padding: "32px 24px" };
   const card: React.CSSProperties = { background: C.card, border: `1px solid ${C.line}`, borderRadius: 10, padding: 16 };
 
   if (!data) return (
     <main style={page}>
       <div style={{ maxWidth: 420, margin: "10vh auto" }}>
-        <p style={{ color: C.gold, fontSize: 12, letterSpacing: 2, fontWeight: 700 }}>HCM COACH</p>
+        
         <h1 style={{ fontSize: 26, margin: "4px 0 8px" }}>Ratings</h1>
         <p style={{ color: C.muted, fontSize: 14 }}>Anonymous star ratings from the end of each process. Enter the admin code.</p>
         <form onSubmit={(e) => { e.preventDefault(); void load(code.trim()); }} style={{ display: "flex", gap: 8, marginTop: 16 }}>
@@ -81,10 +81,10 @@ export default function Ratings() {
 
   return (
     <main style={page}>
-      <div style={{ maxWidth: 980, margin: "0 auto" }}>
+      <div style={{ maxWidth: 1080, margin: "0 auto" }}>
         <div style={{ display: "flex", alignItems: "end", justifyContent: "space-between", gap: 16, flexWrap: "wrap" }}>
           <div>
-            <p style={{ color: C.gold, fontSize: 12, letterSpacing: 2, fontWeight: 700 }}>HCM COACH</p>
+            
             <h1 style={{ fontSize: 28, margin: "4px 0 0" }}>Ratings</h1>
             <p style={{ color: C.muted, fontSize: 13, margin: "4px 0 0" }}>Anonymous: the process, the stars, the day and the HCM Coach version. No names.</p>
           </div>

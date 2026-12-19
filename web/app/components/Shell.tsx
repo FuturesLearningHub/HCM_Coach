@@ -28,8 +28,8 @@ export default function Shell({ children }: { children: ReactNode }) {
     return () => window.clearTimeout(timer);
   }, [notice]);
 
-  // The progress dashboard is an admin page, not part of the practice Oracle screens.
-  if (pathname?.startsWith("/progress")) return <>{children}</>;
+  // The progress, engagement and ratings dashboards are admin pages, not part of the practice Oracle screens.
+  if (/^\/(progress|engagement|ratings)(\/|$)/.test(pathname ?? "")) return <>{children}</>;
 
   return (
     <NoticeContext.Provider value={decoy}>
