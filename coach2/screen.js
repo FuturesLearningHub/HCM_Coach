@@ -3,7 +3,10 @@
 // Off until the person turns on "Guide me on the Oracle screen" (Chrome then asks to allow the one Oracle site).
 // When on: shows "You're on…" for the Oracle screen in this window, a tip when the person clicks into a field
 // HCM Academy has a step for, and in step by step a gold ring and step card that follow each step on Oracle.
-// Everything stays on this computer. Nothing here is sent anywhere.
+// What's on the screen stays on this computer, with one exception: when a step isn't on the Oracle screen, the
+// screen's outline (titles and control names, never field values) goes to Vanderbilt's Amplify AI, through HCM
+// Coach's server, to ask what to click next. Nothing is stored. The answer is used only if it names a control
+// that is really on the screen.
 
 import { instruct, say, outlookTo, contactFor } from "./instruct.js";
 import { track as count, run, isOff, setOff, getProfile } from "./usage.js";
@@ -12,6 +15,7 @@ let lastScreenTracked;
 const ORACLE = chrome.runtime.getManifest().optional_host_permissions ?? [];
 const ORACLE_ORIGIN = ORACLE[0]?.replace(/\/\*$/, "") ?? "";
 const SCREENS_URL = "https://hcm-coach.vercel.app/coach-screens.json"; // live Oracle screen names
+const GUIDE_API = "https://hcm-coach.vercel.app/api/coach"; // Amplify: what to click next
 
 let ctx; // { pack(), esc, icon, rerender() }
 let enabled = false;     // switched on and Chrome granted the site
@@ -122,17 +126,22 @@ function onMessage(msg, sender) {
     // Each frame answers for itself, and again whenever its page changes: keep each frame's latest answer.
     where.frames[sender.frameId ?? 0] = {
       found: (msg.found ?? []).filter((f) => where.phrases.includes(f)),
-      ringed: where.phrases.includes(msg.ringed) || (msg.viaHome === true && where.home.includes(msg.ringed)) ? msg.ringed : null,
-      viaHome: msg.viaHome === true, nextHere: msg.nextHere === true,
+      ringed: where.phrases.includes(msg.ringed) || (msg.viaHome === true && where.home.includes(msg.ringed)) || (msg.viaAi === true && where.ai?.target === msg.ringed) ? msg.ringed : null,
+      viaHome: msg.viaHome === true, viaAi: msg.viaAi === true, weak: msg.weak === true, nextHere: msg.nextHere === true,
     };
     const fr = Object.values(where.frames);
     where.found = [...new Set(fr.flatMap((f) => f.found))];
-    const r = fr.find((f) => f.ringed && !f.viaHome) ?? fr.find((f) => f.ringed);
-    where.ringed = r?.ringed ?? null; where.viaHome = !!r?.viaHome;
+    const r = fr.find((f) => f.ringed && !f.viaHome && !f.viaAi && !f.weak) ?? fr.find((f) => f.ringed && f.viaAi) ?? fr.find((f) => f.ringed);
+    where.ringed = r?.ringed ?? null; where.viaHome = !!r?.viaHome; where.viaAi = !!r?.viaAi; where.weak = !!r?.weak;
     where.nextHere = !where.ringed && fr.some((f) => f.nextHere);
     where.answered = true;
     paintWhere();
     if (!where.ringed && !where.nextHere) locate();
+    // Not sure where the step is on this screen: ask Amplify, once the page has settled.
+    if ((!where.ringed || where.weak || where.viaHome) && !where.viaAi && !where.nextHere) { clearTimeout(aiWait); aiWait = setTimeout(aiGuide, 900); }
+  } else if (msg?.type === "oracle-outline" && outlined && msg.ask === outlined.ask) {
+    outlined.parts.push({ top: msg.top === true, title: String(msg.title ?? ""), heads: Array.isArray(msg.heads) ? msg.heads.map(String) : [],
+      items: (Array.isArray(msg.items) ? msg.items : []).filter((x) => x && typeof x.t === "string").map((x) => ({ k: String(x.k), t: x.t })) });
   } else if (msg?.type === "oracle-which" && which && msg.ask === which.ask && Array.isArray(msg.scores)) {
     msg.scores.forEach((v, i) => { if (typeof v === "number") which.scores[i] = Math.max(which.scores[i] ?? 0, v); });
   } else if (msg?.type === "oracle-nav" && (msg.to === 1 || msg.to === -1)) {
@@ -238,6 +247,7 @@ export function whereBlock() {
 
 /** opts: { slug, total, next (the next step, or null), hasGate, gate (true on Before you submit), checks: [lines] } */
 export function wireWhere(step, n, opts = {}) {
+  if (cur?.opts.slug !== opts.slug) aiTried = [];
   cur = { step, n, opts, lost: null, located: false };
   if (!document.getElementById("sgout")) return;
   if (paused) { paintWhere(); return; }
@@ -254,6 +264,8 @@ function stepCard(step, subject) {
   const r = instruct(step, knownTxt);
   return {
     acts: r.acts.slice(0, 6).map((a) => ({ text: say(a), info: !!a.info, field: a.field && (a.v === "choose" || a.v === "enter") ? a.field : "",
+      click: a.v === "click" && a.items.length === 1 ? a.items[0] : "",
+      choices: a.v === "choose" ? (a.any ? a.options : [a.value]) : a.v === "enter" ? [a.value] : [],
       alt: a.field && (a.v === "choose" || a.v === "enter") ? Object.fromEntries(KINDS.map((k) => [k, say(a, k)])) : {} })),
     sure: r.sure.slice(0, 2), why: r.why,
     contact: r.contact ? { name: r.contact.name, email: r.contact.email ?? "", href: r.contact.email ? outlookTo(r.contact.email, subject) : "" } : null,
@@ -291,17 +303,62 @@ function ask(ring) {
   if (!out) return;
   if (!onOracle) { where = null; paintWhere(); return; }
   const path = !cur.opts.gate && !cur.opts.done && isPath(cur.step);
-  const list = cur.opts.done ? [] : cur.opts.gate ? ["Submit"] : path ? phrases({ t: cur.step.t }) : phrases(cur.step);
-  const next = cur.opts.next ? { n: cur.n + 1, phrases: phrases(cur.opts.next) } : null;
+  // A screen HCM Coach knows that isn't part of this process: its fields only look like the step's ("Action" vs
+  // "Termination Action"), so nothing on it is matched. The way out comes from the menu path, or from Amplify.
+  const off = !cur.opts.done && !!wrongScreen();
+  const list = cur.opts.done || off ? [] : cur.opts.gate ? ["Submit"] : path ? phrases({ t: cur.step.t }) : phrases(cur.step);
+  const next = cur.opts.next && !off ? { n: cur.n + 1, phrases: phrases(cur.opts.next) } : null;
   where = { ask: ++asks, phrases: list, frames: {}, found: [], ringed: null, nextHere: false, answered: false, n: cur.n };
   where.home = path ? HOME : [];
-  chrome.tabs.sendMessage(tabId, { type: "oracle-where", ask: where.ask, phrases: list, ring: ring ?? null, next, path, home: where.home, card: cardFor(cur) }).catch(() => {});
+  chrome.tabs.sendMessage(tabId, { type: "oracle-where", ask: where.ask, phrases: list, ring: ring ?? null, next, path, home: where.home, card: { ...cardFor(cur), wrong: off } }).catch(() => {});
   const mine = where.ask;
   setTimeout(() => { if (where?.ask === mine && !where.answered) { where.answered = true; paintWhere(); } }, 1500);
   paintWhere();
 }
 // Oracle went to a new page (or reloaded): show the step there too.
-function again() { if (cur) { cur.lost = null; cur.located = false; } clearTimeout(resend); resend = setTimeout(() => { if (cur && !paused && document.getElementById("sgout")) ask(); }, 350); }
+function again() { page++; if (cur) { cur.lost = null; cur.located = false; } clearTimeout(resend); resend = setTimeout(() => { if (cur && !paused && document.getElementById("sgout")) ask(); }, 350); }
+
+// ── What to click next, from Amplify ─────────────────────────────────────────
+// One question per Oracle page per step. The outline of the screen goes with the process and step number; the server
+// adds the step's words from its own copy of HCM Academy. The answer names one control: each frame rings it only if
+// that exact control is on its screen.
+let page = 0, aiWait, outlined = null, aiTried = [], aiLast = null; // aiLast: { key, target, say }
+async function aiGuide() {
+  const mine = where;
+  if (!cur || !mine || !mine.answered || mine.aiAsked || paused || cur.opts.gate || cur.opts.done || !onOracle) return;
+  if ((mine.ringed && !mine.weak && !mine.viaHome) || mine.nextHere) return;
+  mine.aiAsked = true;
+  const pageKey = `${page}|${cur.opts.slug}|${cur.n}`;
+  if (aiLast?.key === pageKey) { // already asked on this page (the step card was redrawn): use that answer again
+    if (aiLast.target) { mine.ai = { target: aiLast.target, say: aiLast.say }; chrome.tabs.sendMessage(tabId, { type: "oracle-ai", ask: mine.ask, target: aiLast.target, say: aiLast.say }).catch(() => {}); }
+    return;
+  }
+  mine.ai = "asking"; paintWhere();
+  outlined = { ask: mine.ask, parts: [] };
+  chrome.tabs.sendMessage(tabId, { type: "oracle-outline", ask: mine.ask }).catch(() => {});
+  await new Promise((r) => setTimeout(r, 400));
+  if (where !== mine) return;
+  const parts = outlined.parts.sort((a, b) => Number(b.top) - Number(a.top)), seen = new Set(), items = [];
+  for (const x of parts.flatMap((p) => p.items)) { const id = `${x.k}|${x.t.toLowerCase()}`; if (!seen.has(id) && items.length < 180) { seen.add(id); items.push(x); } }
+  const top = parts.find((p) => p.top);
+  let res = null;
+  if (items.length) {
+    res = await fetch(GUIDE_API, {
+      method: "POST", headers: { "content-type": "application/json", "x-hcm-coach-guide": "1" },
+      body: JSON.stringify({ action: "guide", slug: cur.opts.slug, n: cur.n, tried: aiTried.slice(-4),
+        outline: { title: top?.title ?? "", heads: [...new Set(parts.flatMap((p) => p.heads))].slice(0, 6), items } }),
+    }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+  }
+  if (where !== mine) return;
+  const target = typeof res?.target === "string" ? res.target : "", said = typeof res?.say === "string" ? res.say : "";
+  aiLast = { key: pageKey, target, say: said };
+  if (target) {
+    aiTried.push(said);
+    mine.ai = { target, say: said };
+    chrome.tabs.sendMessage(tabId, { type: "oracle-ai", ask: mine.ask, target, say: said }).catch(() => {});
+  } else mine.ai = "none";
+  paintWhere();
+}
 
 function paintWhere() {
   const out = document.getElementById("sgout");
@@ -315,6 +372,10 @@ function paintWhere() {
     ? `<span class="sg-began">Started at step ${cur.n}: ${started.fits ? "it fits the Oracle screen you're on" : "it shows how to get there"}. <a href="#/s/${esc(cur.opts.slug)}/1">Start at step 1</a></span>` : "";
   if (cur.opts.done) {
     out.innerHTML = `<span class="sg-note ok">${icon("check", 14)}${cur.opts.quiz?.length ? `The card on Oracle offers ${cur.opts.quiz.length} quick questions to make this stick.` : "Done. The card on Oracle says so too."}</span>`;
+  } else if (where?.ai === "asking" && !where.ringed) {
+    out.innerHTML = `${began}<span class="sg-note">${icon("screen", 14)}Asking Vanderbilt Amplify what to click on this Oracle screen… ${pause}</span>`;
+  } else if (where?.ringed && where.viaAi) {
+    out.innerHTML = `${began}<span class="sg-note ok">${icon("check", 14)}${esc(where.ai?.say || `Click “${where.ringed}”.`).replace(/“([^”]+)”/g, "“<b>$1</b>”")} The gold ring marks it on Oracle. <span class="sg-ai">Suggested by Amplify AI</span> ${pause}</span>`;
   } else if (cur.lost && !where?.ringed) {
     out.innerHTML = `${began}<span class="sg-note">${icon("screen", 14)}${esc(cur.lost.text)}${cur.lost.n ? ` <a href="#/s/${esc(cur.opts.slug)}/${cur.lost.n}">Go to step ${cur.lost.n}</a>` : ""} · ${pause}</span>`;
   } else if (where?.ringed && where.viaHome) {
@@ -349,11 +410,14 @@ async function locate() {
   if (cur !== mine) return;
   let best = 0, n = 0;
   which.scores.forEach((v, i) => { if (v > best) { best = v; n = i + 1; } });
+  const off = wrongScreen();
+  if (off) n = 0; // a known screen from another process: no step of this one is here
   const title = ctx.pack().courses[mine.opts.slug]?.title ?? "this process";
   const back = walk.findIndex(isPath) + 1;
   // The screen fits this step, but the step's words aren't on it: the guide couldn't point at anything.
   if (n === mine.n) count({ t: "nothere", p: mine.opts.slug, r: R(), n: mine.n, s: mine.step.t });
   if (n === mine.n || n === mine.n + 1) return; // still in the step, or the next one (offered already)
+  if (off && !back) { mine.lost = { n: 0, text: off.replace(" Check the screenshot in HCM Coach.", "") }; ask(); return; }
   if (!n && !back) { // a process with nothing to do in Oracle (Job architecture): read and move on
     mine.lost = { n: 0, text: "Nothing to click in Oracle for this step. Read it, then Next step." };
     ask(); return;
@@ -442,31 +506,36 @@ export async function renderPage($main) {
     <div class="page sgpage">
       <a class="link back" href="#/">${icon("back")}Home</a>
       <h1 class="display small">Screen <em>guide</em>.</h1>
-      <p>HCM Coach can follow along on the Oracle screen in this window: it shows which process fits the screen, gives a tip when you click into a field HCM Academy covers, and in Go step by step it shows each step right on Oracle.</p>
+      <p>Lets HCM Coach follow along on the Oracle screen and point to each step.</p>
       <label class="sg-switch"><input type="checkbox" id="sgtoggle" ${enabled ? "checked" : ""} /><span><b>Guide me on the Oracle screen</b><span class="muted small">Off by default. Turn it off any time.</span></span></label>
       <p class="err" id="sgerr" role="alert"></p>
-      <section class="box"><h2 class="boxh">${icon("check")}What it does</h2><ul>
+      <details class="box fold"><summary class="boxh">What it does</summary><ul>
         <li>Works only on <b>${esc(host)}</b>. Chrome asks you to allow that one site when you turn it on.</li>
         <li>Compares the page title, field labels and button names with HCM Coach's own list of Oracle names, on this computer.</li>
         <li>In Go step by step, puts a step card on Oracle and a gold ring around the button or field for that step. When Oracle moves to the next page, the card offers the next step. × on the card pauses it.</li>
-      </ul></section>
-      <section class="box"><h2 class="boxh">${icon("lock")}What it never does</h2><ul>
+        <li>You can also remove the site at chrome://extensions › HCM Coach 2.0 › Details › Site access.</li>
+      </ul></details>
+      <details class="box fold"><summary class="boxh">What it never does</summary><ul>
         <li>Never reads what is in a field: names, IDs, pay or any other value you see or type.</li>
         <li>Never takes screenshots, never saves or sends anything from the Oracle page, and never clicks, types or moves on for you.</li>
         <li>Never sees your Oracle sign-in. Chrome keeps it, as before.</li>
-      </ul></section>
-      <p class="muted small">You can also remove the site at chrome://extensions › HCM Coach 2.0 › Details › Site access.</p>
+      </ul></details>
       <h2 class="eyebrow" style="margin-top:22px">Team reports</h2>
       <p class="std" id="pfline">…</p>
       <h2 class="eyebrow" style="margin-top:22px">Usage counts</h2>
       <label class="sg-switch"><input type="checkbox" id="usetoggle" ${isOff() ? "" : "checked"} /><span><b>Send anonymous usage counts</b><span class="muted small">Helps the HCM Coach team see which steps work and which need fixing.</span></span></label>
-      <section class="box"><h2 class="boxh">${icon("lock")}What's counted</h2><ul>
+      <details class="box fold"><summary class="boxh">What's counted</summary><ul>
         <li>Which process you start and finish, how far you get, how long it takes, and your star rating.</li>
         <li>When the guide can't find a step, or you leave a process in Oracle; quiz scores and the questions missed.</li>
         <li>Which Contact buttons you use, searches that found nothing (not the words), and that HCM Coach was opened today.</li>
         <li>Never your name, email or any ID for you or this computer, what you type, or anything from an Oracle page.</li>
-      </ul></section>
+      </ul></details>
+      <p class="muted small" id="kbtip" hidden></p>
     </div>`;
+  chrome.commands?.getAll?.().then((all) => {
+    const k = all.find((c) => c.name === "open-coach")?.shortcut, el = document.getElementById("kbtip");
+    if (k && el) { el.innerHTML = `Tip: press <kbd>${esc(k)}</kbd> to open HCM Coach from any page.`; el.hidden = false; }
+  }).catch(() => {});
   document.getElementById("usetoggle").addEventListener("change", (e) => setOff(!e.target.checked));
   getProfile().then((p) => {
     const el = document.getElementById("pfline"); if (!el) return;
@@ -497,7 +566,7 @@ export async function renderPage($main) {
 /** One line for the home page: where to turn it on, or that it's on. */
 export function homeCard() {
   const { icon } = ctx;
-  return `<a class="sgcard" href="#/screen">${icon("screen", 20)}<span><b>Screen guide${enabled ? " is on" : ""}</b><span>${enabled ? "HCM Coach follows along on the Oracle screen" : "Let HCM Coach follow along on the Oracle screen"}</span></span>${icon("next")}</a>`;
+  return `<a class="qrow sgcard" href="#/screen">${icon("screen", 20)}<span>Screen guide: ${enabled ? "on" : "off"}</span>${icon("next")}</a>`;
 }
 
 export const isEnabled = () => enabled;

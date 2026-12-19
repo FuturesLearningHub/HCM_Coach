@@ -8,8 +8,11 @@ When a person turns on **Guide me on the Oracle screen**, Chrome asks them to al
 `ecsr.fa.us2.oraclecloud.com`. HCM Coach then runs one small script, `oracle.js` (about 320 lines, a third of it the step card's look), on that site only.
 The script compares the page's title, field labels and button names with HCM Coach's own lists, on the computer.
 It sends HCM Coach's side panel only items from those lists: which known screen this is, which known field was
-clicked into, and which of the step's own words are on the screen. It never reads what is in a field, never takes
-a screenshot, never saves or sends anything from the page, and never clicks, types or submits. The only changes it
+clicked into, and which of the step's own words are on the screen. When the step isn't on the screen, it also sends
+the screen's **outline** (the tab title and the names of the buttons, links, tabs, menu items and field labels
+showing), which the side panel passes to **Vanderbilt Amplify** to ask what to click next (below). It never reads
+what is in a field, never sends table rows, list choices or headings, never takes a screenshot, never saves anything
+from the page, and never clicks, types or submits. The only changes it
 makes to the page are HCM Coach's own step card and gold ring, while the person is in Go step by step.
 
 ## What it does with the screen guide on
@@ -21,6 +24,8 @@ makes to the page are HCM Coach's own step card and gold ring, while the person 
 | **Card buttons** | Nothing | "Back", "Next" or "Paused" when the person presses × / Back / Next on HCM Coach's own card. They only move the side panel, never Oracle |
 | **Page changed** | The address, title and heading, compared with the last time | Only "moved", so the step is shown again on the new page. Never which page |
 | **Which step fits / You've left** | Names of buttons, links, tabs and field labels, against every step's own words | A score (a number) per step. The side panel picks the step or says "You've left" |
+| **What to click next (Amplify)** | Only when the step's words aren't on the screen, or the screen is one HCM Coach knows belongs to another process: the tab title and the names of the visible buttons, links, tabs, menu items and field labels. Skipped: anything inside a field, table, grid, list or drop-down (where people's records and values are), headings (Oracle greets people by name), and any name with an email or a number of 4+ digits | The outline, once per Oracle page per step. The side panel sends it with the process id and step number to `hcm-coach.vercel.app/api/coach`, which adds the step's words from its own copy of HCM Academy and asks Amplify for one control to click. **Passes through Vercel in memory; never stored or logged.** The answer is used only if it names a control that is on the screen, word for word; otherwise nothing is ringed |
+| **Numbered rings and drop-down choices** | The fields and buttons the step names, and, when Oracle opens a drop-down, the text of its choices | Nothing. Rings are drawn on the page; the choice the step names (e.g. "Yes") is found and ringed on the page |
 | **Instructions on the card** | The kind of control a step's field is (drop-down, date box, radio, checkbox, text box) and Oracle's own label for it (e.g. "Termination Action") | Nothing. The wording is chosen and drawn on the card, inside the page |
 
 Values are never read. The script doesn't look at what is in a field at all. A button's own caption is the only
@@ -43,7 +48,7 @@ Chrome keeps it, as before. Chrome shows HCM Coach the address of an open tab on
 |---|---|---|
 | `hcmacademy-two.vercel.app` | Reads the HCM Academy pages and screenshots | Nothing but the page requests |
 | `player.vimeo.com` | Plays the process videos | The video request |
-| `hcm-coach.vercel.app` | HCM Updates, search words, Oracle screen names (`coach-screens.json`), and Ask | Page requests; for Ask, the question typed, the open process's name, and the last few chat messages. Ask runs on Vanderbilt Amplify; the question passes through hcm-coach.vercel.app on the way, which does not store or log it. No access code: 2.0 is given only to HCMs, and the server accepts Ask only from the extension itself (anything else still needs the code) |
+| `hcm-coach.vercel.app` | HCM Updates, search words, Oracle screen names (`coach-screens.json`), Ask, and the screen guide's "what to click next" (the screen outline above, process id and step number, sent to Amplify; never stored or logged) | Page requests; for Ask, the question typed, the open process's name, and the last few chat messages. Ask runs on Vanderbilt Amplify; the question passes through hcm-coach.vercel.app on the way, which does not store or log it. No access code: 2.0 is given only to HCMs, and the server accepts Ask only from the extension itself (anything else still needs the code) |
 | `hcm-coach.vercel.app/api/ratings` | The 1 to 5 star rating at the end of a process | Four things: the process id (e.g. `voluntary-termination`), the stars, the HCM Coach version, and a random id made for that one rating screen (so changing your mind replaces it). No name, email, learner id or Oracle data. The server keeps them as private file names in Vercel Blob; it keeps nothing about the request. Only the admin code can read them, on the ratings dashboard (`/ratings`) |
 
 | `hcm-coach.vercel.app/api/events` | Anonymous usage counts for the engagement dashboard (`/engagement`, admin code). On by default; **Settings › Send anonymous usage counts** turns it off | Small batches of events: the kind (opened today, started, reached step N, finished, left the process, guide couldn't find the step, Not it?, Contact pressed, quiz score, a search found nothing, Not sure led to, screen guide turned on, Oracle screen id from HCM Coach's list), the process id, the step number, HCM Academy's own step or question text, the minutes taken, the version, and a random id for one run through one process. The server keeps only the fields allowed for each kind of event and drops everything else. No name, email, install or person id, search words or Oracle page text |

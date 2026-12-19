@@ -107,7 +107,7 @@ function setStatus(msg) {
   const d = pack ? new Date(pack.fetched) : null;
   const m = chrome.runtime.getManifest(), build = m.version_name ?? m.version; // e.g. "2.0.0 (Dec 18, 9:52 PM)", set by the build
   const v = /^(\S+) \((.+)\)$/.exec(build);
-  $status.innerHTML = `<span class="ver">HCM Coach v${esc(v ? `${v[1]} · built ${v[2]}` : build)}</span>${d ? `<span>From HCM Academy · ${esc(d.toLocaleDateString(undefined, { month: "short", day: "numeric" }))}</span>` : ""}`;
+  $status.innerHTML = `<span class="ver">v${esc(v ? `${v[1]} · ${v[2]}` : build)}</span>`; // e.g. "v2.0.0 · Dec 18, 11:56 PM"
   $status.title = `HCM Coach ${build}. Processes from HCM Academy${d ? `, ${d.toLocaleString()}` : ""}.`;
 }
 
@@ -244,7 +244,6 @@ async function renderHome() {
   const { recent = [], pins = [] } = await chrome.storage.local.get(["recent", "pins"]);
   const pinned = pins.map((s) => pack.courses[s]).filter(Boolean);
   const recentCourses = recent.filter((s) => !pins.includes(s)).map((s) => pack.courses[s]).filter(Boolean);
-  const shortcut = (await chrome.commands?.getAll?.().catch(() => []))?.find((c) => c.name === "open-coach")?.shortcut;
   const mini = (c) => `<li><a class="row" href="#/p/${esc(c.slug)}"><span class="rt"><span class="tt">${esc(c.title)}</span></span>${icon("next")}</a></li>`;
   $main.innerHTML = `
     <div class="page home">
@@ -253,15 +252,16 @@ async function renderHome() {
         <input id="q" type="search" placeholder="Search: rehire, reclass, costing…" value="${esc(query)}" autocomplete="off" enterkeyhint="search" /></label>
       <div id="results"></div>
       <div id="browse">
-        ${posts()[0] ? `<a class="news" href="#/updates">${icon("updates", 20)}<span><span class="lbl">HCM Updates · ${esc(fmtDate(posts()[0].date))}</span><b>${esc(posts()[0].title)}</b></span>${icon("next")}</a>` : ""}
-        ${screenGuide.homeCard()}
-        <a class="startbtn" href="#/start">${icon("compass", 22)}<span><b>Not sure which process?</b><span>Answer two quick questions</span></span>${icon("next")}</a>
-        <a class="askbtn" href="#/ask">${icon("ask", 22)}<span><b>Ask a question</b><span>Answers from the HCM Academy processes</span></span>${icon("next")}</a>
+        ${posts()[0] ? `<a class="news slim" href="#/updates" title="${esc(posts()[0].title)}">${icon("updates", 18)}<span><span class="lbl">HCM Updates · ${esc(fmtDate(posts()[0].date))}</span> <b>${esc(posts()[0].title)}</b></span>${icon("next")}</a>` : ""}
+        <ul class="quick">
+          <li><a class="qrow askrow" href="#/ask">${icon("ask", 20)}<span>Ask a question</span>${icon("next")}</a></li>
+          <li><a class="qrow startrow" href="#/start">${icon("compass", 20)}<span>Not sure which process?</span>${icon("next")}</a></li>
+          <li>${screenGuide.homeCard()}</li>
+        </ul>
         ${pinned.length ? `<h2 class="eyebrow">${icon("pin", 13)}Pinned</h2><ul class="rows compact">${pinned.map(mini).join("")}</ul>` : ""}
         ${recentCourses.length ? `<h2 class="eyebrow">${icon("clock", 13)}Recently opened</h2><ul class="rows compact">${recentCourses.map(mini).join("")}</ul>` : ""}
         <h2 class="eyebrow">Browse by topic</h2>
-        <ul class="tiles"><li><a class="tile hl" href="#/updates">${icon("updates", 26)}<span class="tn">HCM Updates</span><span class="tc">News, FAQs, reminders</span></a></li>${pack.topics.map((t) => `<li><a class="tile" href="#/t/${esc(t.id)}">${icon(topicIcon(t), 26)}<span class="tn">${esc(t.short)}</span><span class="tc">${countIn(t)} processes</span></a></li>`).join("")}</ul>
-        ${shortcut ? `<p class="muted small tip">Tip: press <kbd>${esc(shortcut)}</kbd> to open HCM Coach from any page.</p>` : ""}
+        <ul class="topics">${pack.topics.map((t) => `<li><a class="qrow" href="#/t/${esc(t.id)}">${icon(topicIcon(t), 20)}<span>${esc(t.short)}</span><span class="tc">${countIn(t)}</span></a></li>`).join("")}${posts()[0] ? "" : `<li><a class="qrow" href="#/updates">${icon("updates", 20)}<span>HCM Updates</span></a></li>`}</ul>
       </div>
     </div>`;
   const q = document.getElementById("q");
@@ -330,7 +330,7 @@ function renderProcess(slug) {
     ["steps", "Step by step.", `
       ${c.walkLead ? `<p class="muted">${esc(c.walkLead)}</p>` : ""}
       <ol class="walk${shots ? " follow" : ""}">${walk.map((s, i) => `<li><label><input type="checkbox" data-tick="${i}" /><span class="n">${i + 1}</span><span><b>${esc(s.t)}</b>${s.d && s.d !== s.t ? `<span>${esc(s.d)}</span>` : ""}</span></label>${s.img ? `
-        <a class="shot" href="${esc(s.img)}" target="_blank" rel="noopener" title="Open full size in a new tab"><img src="${esc(s.img)}" alt="${esc(s.alt || `Screenshot for step ${i + 1}`)}" loading="lazy" /><span class="zoom">Open full size${icon("ext", 12)}</span></a>` : ""}</li>`).join("")}</ol>
+        <details class="seeshot"><summary>See the screen</summary><a class="shot" href="${esc(s.img)}" target="_blank" rel="noopener" title="Open full size in a new tab"><img src="${esc(s.img)}" alt="${esc(s.alt || `Screenshot for step ${i + 1}`)}" loading="lazy" /><span class="zoom">Open full size${icon("ext", 12)}</span></a></details>` : ""}</li>`).join("")}</ol>
       ${ref("steps")}
       ${c.watch.length ? `<section class="box warn"><h3 class="boxh">${icon("warn")}Watch-outs</h3><ul>${c.watch.map((w) => `<li>${esc(w)}</li>`).join("")}</ul></section>` : ""}
       ${c.docs.length ? `<section class="docs"><h3 class="boxh">${icon("book")}Official documentation</h3><ul>${c.docs.map((d) => `<li><a href="${esc(d.href)}" target="_blank" rel="noopener">${esc(d.label)}${icon("ext", 12)}</a></li>`).join("")}</ul></section>` : ""}`],
@@ -353,7 +353,6 @@ function renderProcess(slug) {
   $main.innerHTML = `
     <article class="page process">
       <nav class="crumbs"><a class="link back" href="#/">${icon("back")}Home</a>${topic ? `<span aria-hidden="true">/</span><a class="link back" href="#/t/${esc(topic.id)}">${esc(topic.short)}</a>` : ""}</nav>
-      ${c.crumb ? `<p class="eyebrow">${esc(c.crumb.split("·")[0].trim())}</p>` : ""}
       <div class="ptitle"><h1 class="display small">${esc(c.title)}</h1><button type="button" class="pinbtn" id="pin" aria-pressed="false" title="Pin to the home page">${icon("pin", 18)}<span class="sr">Pin to the home page</span></button></div>
       <div class="stepgo" id="stepgo"><a class="btn primary block" href="${screenGuide.isLive() ? `#/go/${esc(c.slug)}` : `#/s/${esc(c.slug)}/1`}">${icon("steps")}${screenGuide.isLive() ? "Show me in Oracle" : "Go step by step"}</a></div>
       <nav class="jump" aria-label="On this page">${parts.map(([id, f]) => `<a href="#s-${id}" data-jump>${esc(label(id))}</a>`).join("")}${c.checks.length ? `<a href="#before" data-jump>Before you submit</a>` : ""}<a href="#fb" data-jump>Did it work?</a></nav>
@@ -459,7 +458,6 @@ function renderStepper(slug, n) {
         ${n > 1 ? `<a class="btn ghost" href="${go(n - 1)}">${icon("back")}Back</a>` : `<a class="btn ghost" href="#/p/${esc(slug)}">${icon("back")}Overview</a>`}
         ${isDone ? `<a class="btn primary" href="#/p/${esc(slug)}">Back to the process</a>` : `<a class="btn primary" href="${go(n + 1)}">${n === total ? (hasGate ? "Before you submit" : "Finish") : isGate ? "I've checked these" : "Next step"}${icon("next")}</a>`}
       </div>
-      ${isStep ? `<p class="fine muted center">Use the ← → keys to move between steps.</p>` : ""}
     </div>`;
   // Anonymous counts: a run starts, the furthest step reached, and finishing (with minutes taken).
   if (!run.cur || run.cur.slug !== slug || run.cur.done) {

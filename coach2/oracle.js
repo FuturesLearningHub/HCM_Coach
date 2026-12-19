@@ -14,7 +14,12 @@
 //   - oracle-nav / oracle-paused: the person pressed Back, Next or × on HCM Coach's own step card
 //   - oracle-notit / oracle-contact: the person pressed "Not it?" or a Contact link on the card (nothing else)
 //   - oracle-quiz:   skipped, or the score and which question numbers were missed (numbers only)
-// The page's own text (titles, labels, button names) is compared with those lists here and is never sent.
+//   - oracle-outline: only when a step isn't on the screen (or HCM Coach can't tell where it is): the tab title
+//                    and the names of the buttons, links, tabs, menu items and field labels showing. Never what
+//                    is typed or shown in a field, never table rows or list choices (where people's records are), never
+//                    anything with an email or a long number. The side panel sends it to Vanderbilt's Amplify AI, through
+//                    HCM Coach's server, to ask what to click next. Nothing is stored.
+// Otherwise the page's own text is compared with those lists here and is never sent.
 (() => {
   if (window.__hcmCoachScreenGuide) return; // already running in this frame
   window.__hcmCoachScreenGuide = true;
@@ -139,7 +144,32 @@
   // phrases to look for, plus the next step's phrases. This frame rings the first phrase it finds and shows the card.
   // While Oracle is still loading, it keeps looking. If the current step isn't here but the next one is, the card
   // offers to move on. Buttons on the card only ask the side panel to change step: they never touch Oracle.
-  let active = null; // { ask, phrases, ring, card, next, hits, pick, paused, done }
+  let active = null; // { ask, phrases, ring, card, next, hits, pick, paused, done, ai }
+
+  // ── What's on this screen, for "what do I click next?" ───────────────────────
+  // Labels only: records live in tables, grids and lists, and values in fields, so none of those are read.
+  const SKIP_IN = 'table, [role="grid"], [role="treegrid"], [role="listbox"], [role="row"], [role="option"], [role="combobox"], input:not([type="button"]):not([type="submit"]), textarea, hcm-coach-overlay';
+  function outline() {
+    const items = [], seen = new Set();
+    for (const el of document.querySelectorAll(NAMED)) {
+      if (items.length >= 150) break;
+      if ((el.parentElement && el.parentElement.closest(SKIP_IN)) || (el.matches(SKIP_IN) && !(el instanceof HTMLInputElement)) || !visible(el)) continue;
+      const isField = el.hasAttribute("label-hint") || el.tagName === "LABEL";
+      const raw = isField ? (el.getAttribute("label-hint") || labelText(el))
+        : (el.getAttribute("aria-label") || el.getAttribute("title") || (el instanceof HTMLInputElement ? el.value : el.textContent));
+      const t = norm(raw).replace(/^\*\s*/, "").replace(/\s*\*$/, "");
+      if (!t || t.length > 60 || /\d{4,}|@/.test(t)) continue;
+      const role = el.getAttribute("role") ?? "";
+      const k = isField ? "field" : role === "tab" ? "tab" : /menuitem|treeitem/.test(role) ? "menu" : el.tagName === "A" || role === "link" ? "link" : "button";
+      const id = `${k}|${t.toLowerCase()}`;
+      if (seen.has(id)) continue;
+      seen.add(id); items.push({ k, t });
+    }
+    // Headings aren't sent: Oracle puts people's names in them ("Good afternoon, …", a person's page). The tab title
+    // names the task ("Terminate Employment"); a title with a long number or an email in it is left out.
+    const title = TOP ? norm(document.title).slice(0, 120) : "";
+    return { title: /\d{4,}|@/.test(title) ? "" : title, heads: [], items };
+  }
   const clean = (a) => (Array.isArray(a) ? a.filter((p) => typeof p === "string").slice(0, 80) : []);
 
   // Buttons on almost every Oracle page. Finding only these doesn't mean the step's page is open.
@@ -154,6 +184,11 @@
     let pick = typeof active.ring === "string" ? hits.find((h) => h.phrase === active.ring) : null;
     // A path step ("Our Workforce, Show More, Terminate Employment") rings the furthest part that's showing.
     pick = pick ?? (active.path ? specific(hits).at(-1) : specific(hits)[0]) ?? hits[0] ?? null;
+    // Only everyday buttons (Continue, Submit) found: that alone doesn't mean this is the step's page.
+    const weak = !!pick && !specific(hits).length;
+    // Amplify's suggestion, checked against this screen: used when the step's own words aren't here.
+    let viaAi = false;
+    if ((!pick || weak) && !nextHere && active.ai?.target) { const h = find([active.ai.target]).find((x) => x.name === key(active.ai.target)); if (h) { pick = h; viaAi = true; } }
     // None of it showing: start from Oracle's Home.
     let viaHome = false;
     if (!pick && !nextHere && active.home.length) { pick = find(active.home)[0] ?? null; viaHome = !!pick; }
@@ -162,8 +197,8 @@
     active.sig = key2; active.hits = hits; active.pick = pick;
     if (pick) ui.ring(pick.el, active.card, pick.phrase); else ui.noRing();
     // The card lives in the top frame only, so there is never more than one.
-    if (TOP) ui.card(active.card, { found: pick?.phrase ?? null, viaHome, nextHere, others: viaHome ? [] : hits.filter((h) => h !== pick).map((h) => h.phrase) }, pick?.el ?? null);
-    if (!quiet || changed) send({ type: "oracle-where", ask: active.ask, found: hits.map((h) => h.phrase), ringed: pick?.phrase ?? null, viaHome, nextHere });
+    if (TOP) ui.card(active.card, { found: pick?.phrase ?? null, viaHome, viaAi, ai: viaAi ? active.ai.say : "", nextHere, others: viaHome || viaAi ? [] : hits.filter((h) => h !== pick).map((h) => h.phrase) }, pick?.el ?? null);
+    if (!quiet || changed) send({ type: "oracle-where", ask: active.ask, found: hits.map((h) => h.phrase), ringed: pick?.phrase ?? null, viaHome, viaAi, weak: weak && !viaAi, nextHere });
   }
 
   let retry;
@@ -176,6 +211,12 @@
   chrome.runtime.onMessage.addListener((msg) => {
     if (msg?.type === "oracle-hello") { report(true); return; }
     if (msg?.type === "oracle-clear") { active = null; ui.noRing(); ui.hideCard(); return; }
+    if (msg?.type === "oracle-outline") { send({ type: "oracle-outline", ask: msg.ask, top: TOP, ...outline() }); return; }
+    // Amplify's answer for this step: the name of one control on this screen, and what to say about it.
+    if (msg?.type === "oracle-ai" && active && msg.ask === active.ask) {
+      active.ai = typeof msg.target === "string" && msg.target ? { target: msg.target.slice(0, 60), say: String(msg.say ?? "").slice(0, 200) } : null;
+      active.sig = ""; apply(false); return;
+    }
     // Which step fits this screen: for each step's words, how many are here. Only the counts go back.
     if (msg?.type === "oracle-which" && Array.isArray(msg.steps)) {
       const scores = msg.steps.slice(0, 80).map((ph) => specific(find(clean(ph))).length);
@@ -192,9 +233,10 @@
           label: String(c.label ?? "HCM Coach"), title: String(c.title ?? ""), text: String(c.text ?? ""), warn: String(c.warn ?? ""),
           n: Number(c.n) || 0, total: Number(c.total) || 0, back: !!c.back, nextLabel: String(c.nextLabel ?? "Next step"),
           lost: c.lost && Number(c.lost.n) >= 0 && c.lost.text ? { n: Number(c.lost.n) || 0, text: String(c.lost.text) } : null,
-          done: c.done === true, open: c.open === true,
+          done: c.done === true, open: c.open === true, wrong: c.wrong === true,
           do: c.do && typeof c.do === "object" ? {
             acts: (Array.isArray(c.do.acts) ? c.do.acts : []).slice(0, 6).map((a) => ({ text: String(a?.text ?? ""), info: !!a?.info, field: String(a?.field ?? ""),
+              click: String(a?.click ?? ""), choices: Array.isArray(a?.choices) ? a.choices.slice(0, 6).map(String) : [],
               alt: a?.alt && typeof a.alt === "object" ? Object.fromEntries(Object.entries(a.alt).map(([k, v]) => [k, String(v)])) : {} })),
             sure: (Array.isArray(c.do.sure) ? c.do.sure : []).slice(0, 2).map(String), why: String(c.do.why ?? ""),
             contact: c.do.contact && /^https:\/\/outlook\.office\.com\//.test(String(c.do.contact.href ?? "")) || (c.do.contact && !c.do.contact.href)
@@ -212,7 +254,9 @@
 
   // The ring and the card, in a closed shadow root so the page's styles and scripts can't touch them.
   const ui = (() => {
-    let host, box, card, target, tick, anchor, cardOpen = false, moved = false;
+    let host, root, box, opt, card, target, tick, anchor, cardOpen = false, moved = false;
+    let marks = []; // numbered rings: { el, n, box, done }
+    let choices = []; // drop-down choices the step names, ringed when Oracle opens the list
     const CSS = `:host{all:initial}
 *{box-sizing:border-box}
 .ring{position:fixed;z-index:2147483646;pointer-events:none;border-radius:10px;border:2px solid #946E24;opacity:0;
@@ -243,23 +287,66 @@ ol.do{margin:2px 0 8px;padding-left:20px;display:flex;flex-direction:column;gap:
 .why{font-size:12.5px;color:#d6d6d6;margin:0 0 6px}.why b,.sure b{color:#fff}
 .opts{display:flex;flex-direction:column;gap:6px;margin:8px 0 0}.opts .b{text-align:left;flex:none;font-weight:500}
 .b.ok{border-color:#7BC47F;background:rgba(123,196,127,.16)}.b.no{border-color:#E07A6A;background:rgba(224,122,106,.16)}.b:disabled{cursor:default}
+.mk{position:fixed;z-index:2147483645;pointer-events:none;border-radius:8px;border:2px solid #CFAE70;transition:top .18s,left .18s,width .18s,height .18s}
+.mk b{position:absolute;top:-12px;left:-12px;width:21px;height:21px;border-radius:50%;background:#CFAE70;color:#1C1C1C;font:700 12px/21px system-ui,sans-serif;text-align:center;box-shadow:0 1px 4px rgba(0,0,0,.35)}
+.mk.done{border-color:#7BC47F;border-style:dashed}.mk.done b{background:#7BC47F}
+.opt{position:fixed;z-index:2147483647;pointer-events:none;border-radius:6px;border:3px solid #CFAE70;box-shadow:0 0 0 3px rgba(207,174,112,.45);display:none;animation:p 1.2s ease-in-out infinite}
+.opt.on{display:block}
+.ai{display:block;margin-top:4px;font-size:11px;color:#CFAE70;letter-spacing:.02em}
 @keyframes p{0%,100%{transform:scale(1)}50%{transform:scale(1.035)}}
 @media (prefers-reduced-motion:reduce){.ring{transition:none;animation:none}}`;
     function mount() {
       if (host?.isConnected) return;
       host = document.createElement("hcm-coach-overlay");
-      const root = host.attachShadow({ mode: "closed" });
+      root = host.attachShadow({ mode: "closed" });
       const st = document.createElement("style"); st.textContent = CSS;
       box = document.createElement("div"); box.className = "ring";
       card = document.createElement("div"); card.className = "card"; card.setAttribute("role", "dialog"); card.setAttribute("aria-label", "HCM Coach step");
-      root.append(st, box, card);
+      opt = document.createElement("div"); opt.className = "opt";
+      root.append(st, box, opt, card);
+      marks = [];
       document.documentElement.append(host);
       drag();
     }
     const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
     const btn = (cls, text, fn) => { const b = el("button", `b ${cls}`, text); b.type = "button"; b.addEventListener("click", (e) => { e.stopPropagation(); fn(); }); return b; };
 
+    const put = (b, r, pad) => Object.assign(b.style, { top: `${r.top - pad}px`, left: `${r.left - pad}px`, width: `${r.width + pad * 2}px`, height: `${r.height + pad * 2}px` });
+    function placeMarks() {
+      for (const m of marks) {
+        const ok = m.el.isConnected && visible(m.el);
+        m.box.style.display = ok ? "block" : "none";
+        if (ok) put(m.box, m.el.getBoundingClientRect(), 3);
+      }
+      // The choice the step names, inside the drop-down Oracle has open (read here, never sent).
+      let hit = null;
+      if (choices.length) {
+        const want = choices.map(key);
+        for (const o of document.querySelectorAll('[role="option"], li.oj-listbox-result, oj-option, .oj-listbox-result-label')) {
+          if (o.closest("hcm-coach-overlay") || !visible(o)) continue;
+          const t = key(o.textContent);
+          if (t && t.length <= 80 && want.some((w) => t === w || t.startsWith(`${w} `))) { hit = o; break; }
+        }
+      }
+      if (opt) { if (hit) { put(opt, hit.getBoundingClientRect(), 3); opt.classList.add("on"); } else opt.classList.remove("on"); }
+    }
+    function setMarks(list, want) {
+      mount();
+      choices = want;
+      const keep = new Map(marks.map((m) => [m.el, m]));
+      for (const m of marks) if (!list.some((x) => x.el === m.el)) m.box.remove();
+      marks = list.map(({ el: e, n }) => {
+        const had = keep.get(e);
+        if (had && list.some((x) => x.el === e)) { had.n = n; had.box.querySelector("b").textContent = String(n); return had; }
+        const b = document.createElement("div"); b.className = "mk"; const badge = document.createElement("b"); badge.textContent = String(n); b.append(badge);
+        root.append(b);
+        return { el: e, n, box: b, done: false };
+      });
+      placeMarks();
+    }
+    function clearMarks() { for (const m of marks) m.box.remove(); marks = []; choices = []; opt?.classList.remove("on"); }
     function placeRing() {
+      placeMarks();
       if (!target?.isConnected) { box?.classList.remove("on"); return; }
       const r = target.getBoundingClientRect(), pad = 5;
       Object.assign(box.style, { top: `${r.top - pad}px`, left: `${r.left - pad}px`, width: `${r.width + pad * 2}px`, height: `${r.height + pad * 2}px` });
@@ -306,6 +393,7 @@ ol.do{margin:2px 0 8px;padding-left:20px;display:flex;flex-direction:column;gap:
     }
     function noRing() {
       target = null; box?.classList.remove("on");
+      if (!active) clearMarks();
       if (!cardOpen) { clearInterval(tick); tick = undefined; removeEventListener("scroll", placeRing, { capture: true }); }
     }
     // The card: the step's short instruction first; its detail behind "More". Drawn again only when what it says
@@ -329,10 +417,14 @@ ol.do{margin:2px 0 8px;padding-left:20px;display:flex;flex-direction:column;gap:
       if (c.n && c.total) { const bar = el("div", "bar"), i = el("i"); i.style.width = `${Math.round(c.n / c.total * 100)}%`; bar.append(i); kids.push(bar); }
       if (c.do && (c.do.acts.length || c.do.sure.length)) {
         // Numbered instructions, worded for the control Oracle shows: a drop-down, a date box, a radio, a checkbox.
-        const ol = el("ol", "do"), notes = [];
+        const ol = el("ol", "do"), notes = [], numbered = [], want = [];
         for (const a of c.do.acts) {
           if (a.info) { notes.push(a.text); continue; }
-          const f = a.field ? find([a.field])[0]?.el : null, k = kindOf(f);
+          const f = a.field && !c.wrong ? find([a.field])[0]?.el : null, k = kindOf(f);
+          // Each field or button the step names gets a numbered ring that matches this list.
+          const where = f ?? (a.click ? find([a.click])[0]?.el : null);
+          if (where && !numbered.some((x) => x.el === where)) numbered.push({ el: where, n: ol.childElementCount + 1 });
+          want.push(...a.choices);
           // Oracle's own label when it's longer ("Action" → "Termination Action"); shown on this card only.
           const real = f ? (f.getAttribute?.("label-hint") || f.getAttribute?.("aria-label") || "").trim() : "";
           let line = (k && a.alt[k]) || a.text;
@@ -340,6 +432,7 @@ ol.do{margin:2px 0 8px;padding-left:20px;display:flex;flex-direction:column;gap:
           ol.append(bold(el("li", "", line)));
         }
         if (ol.childElementCount) kids.push(ol);
+        setMarks(c.wrong ? [] : numbered.length > 1 || (numbered.length === 1 && numbered[0].el !== elm) ? numbered : [], want);
         if (notes.length) kids.push(el("p", "dn", notes.join(" ")));
         for (const x of c.do.sure) { const p = el("p", "sure"); p.append(el("b", "", "Make sure: "), `${x}.`); kids.push(p); }
         if (c.do.why) { const p = el("p", "why"); p.append(el("b", "", "Why: "), `${c.do.why}.`); kids.push(p); }
@@ -360,6 +453,10 @@ ol.do{margin:2px 0 8px;padding-left:20px;display:flex;flex-direction:column;gap:
       const lost = c.lost && !st.found;
       if (lost) {
         kids.push(el("p", c.lost.n ? "warn" : "st miss", c.lost.text));
+      } else if (st.viaAi) {
+        const p = bold(el("p", "st", st.ai || `Click the ringed “${st.found}”.`));
+        p.append(el("span", "ai", "Suggested by Vanderbilt Amplify AI from this screen"));
+        kids.push(p);
       } else if (st.viaHome) {
         kids.push(el("p", "st", `Start from Home: click the ringed “${st.found}”.`));
       } else if (st.found) {
@@ -452,19 +549,23 @@ ol.do{margin:2px 0 8px;padding-left:20px;display:flex;flex-direction:column;gap:
     }
     function hideCard() { cardOpen = false; card?.classList.remove("on"); }
     function finish() { // the process is done: put the card away, without pausing the guide for the next one
-      active = null; target = null; box?.classList.remove("on"); hideCard();
+      active = null; target = null; box?.classList.remove("on"); hideCard(); clearMarks();
       clearInterval(tick); tick = undefined;
     }
     function pause() {
       if (active) active.paused = true;
-      target = null; box?.classList.remove("on"); hideCard();
+      target = null; box?.classList.remove("on"); hideCard(); clearMarks();
       clearInterval(tick); tick = undefined;
       send({ type: "oracle-paused" });
     }
     // Clicking the ringed control, or Esc, puts the ring away; the card stays, so Next is one click away.
     // (Esc is left to Oracle otherwise: people use it to close Oracle's own popups.)
     const ringOff = () => { target = null; box?.classList.remove("on"); };
-    addEventListener("click", (e) => { if (target && e.target instanceof Node && target.contains(e.target)) ringOff(); }, true);
+    addEventListener("click", (e) => {
+      if (!(e.target instanceof Node)) return;
+      if (target && target.contains(e.target)) ringOff();
+      for (const m of marks) if (m.el.contains(e.target)) { m.done = true; m.box.classList.add("done"); }
+    }, true);
     addEventListener("keydown", (e) => { if (e.key === "Escape" && target) ringOff(); }, true);
     return { ring, noRing, card: cardView, hideCard };
   })();
