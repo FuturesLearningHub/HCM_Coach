@@ -31,7 +31,7 @@ compared with HCM Coach's lists and are never sent, stored or logged. The test b
 | Permission | Why |
 |---|---|
 | `sidePanel` | To open in Chrome's side panel |
-| `storage` | To keep, on this computer only: the last copy of the processes, recently opened and pinned processes, the step you're on, your star ratings, the Ask access code, the screen guide switch and HCM Coach's lists of Oracle names |
+| `storage` | To keep, on this computer only: the last copy of the processes, recently opened and pinned processes, the step you're on, your star ratings, your name/role/department if you gave them, the screen guide switch and HCM Coach's lists of Oracle names |
 | `scripting` | To start `oracle.js` on the Oracle site when the screen guide is turned on, and to stop it when it is turned off |
 | Optional: `https://ecsr.fa.us2.oraclecloud.com/*` | Asked for only when the person turns on the screen guide. Given back when they turn it off. Not used for anything else |
 
@@ -43,7 +43,7 @@ Chrome keeps it, as before. Chrome shows HCM Coach the address of an open tab on
 |---|---|---|
 | `hcmacademy-two.vercel.app` | Reads the HCM Academy pages and screenshots | Nothing but the page requests |
 | `player.vimeo.com` | Plays the process videos | The video request |
-| `hcm-coach.vercel.app` | HCM Updates, search words, Oracle screen names (`coach-screens.json`), and Ask | Page requests; for Ask, the question typed, the open process's name, the last few chat messages, and the access code |
+| `hcm-coach.vercel.app` | HCM Updates, search words, Oracle screen names (`coach-screens.json`), and Ask | Page requests; for Ask, the question typed, the open process's name, and the last few chat messages. Ask runs on Vanderbilt Amplify; the question passes through hcm-coach.vercel.app on the way, which does not store or log it. No access code: 2.0 is given only to HCMs, and the server accepts Ask only from the extension itself (anything else still needs the code) |
 | `hcm-coach.vercel.app/api/ratings` | The 1 to 5 star rating at the end of a process | Four things: the process id (e.g. `voluntary-termination`), the stars, the HCM Coach version, and a random id made for that one rating screen (so changing your mind replaces it). No name, email, learner id or Oracle data. The server keeps them as private file names in Vercel Blob; it keeps nothing about the request. Only the admin code can read them, on the ratings dashboard (`/ratings`) |
 
 | `hcm-coach.vercel.app/api/events` | Anonymous usage counts for the engagement dashboard (`/engagement`, admin code). On by default; **Settings › Send anonymous usage counts** turns it off | Small batches of events: the kind (opened today, started, reached step N, finished, left the process, guide couldn't find the step, Not it?, Contact pressed, quiz score, a search found nothing, Not sure led to, screen guide turned on, Oracle screen id from HCM Coach's list), the process id, the step number, HCM Academy's own step or question text, the minutes taken, the version, and a random id for one run through one process. The server keeps only the fields allowed for each kind of event and drops everything else. No name, email, install or person id, search words or Oracle page text |

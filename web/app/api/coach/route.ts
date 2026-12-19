@@ -96,9 +96,13 @@ export async function POST(request: Request) {
 async function handle(request: Request) {
   const code = (process.env.HCM_COACH_ACCESS_CODE || process.env.HCM_COACH_ASK_CODE || process.env.COACHMARK_ACCESS_CODE || process.env.COACHMARK_ASK_CODE || "").trim();
   const apiKey = (process.env.AI_API_KEY || process.env.ANTHROPIC_API_KEY || "").trim();
-  if (!code || !apiKey) return reply(503, { error: "The AI coach is not set up on the server yet." });
-  if ((request.headers.get("x-hcm-coach-code") ?? request.headers.get("x-coachmark-code") ?? "").trim() !== code) return reply(401, { error: "That access code is not right." });
-  if (limited(`${code}:${request.headers.get("x-forwarded-for")?.split(",")[0].trim() ?? "unknown"}`)) return reply(429, { error: "Too many requests in a short time. Try again in a few minutes." });
+  if (!apiKey) return reply(503, { error: "The AI coach is not set up on the server yet." });
+  // HCM Coach 2.0 is given only to HCMs, so Ask needs no code from the extension itself (its pages send a
+  // chrome-extension:// Origin). Anything else, such as a web page or HCM Coach 1.0, still needs the access code.
+  const fromExtension = /^chrome-extension:\/\/[a-p]{32}$/.test(request.headers.get("origin") ?? "");
+  const given = (request.headers.get("x-hcm-coach-code") ?? request.headers.get("x-coachmark-code") ?? "").trim();
+  if (!fromExtension && (!code || given !== code)) return reply(code ? 401 : 503, { error: code ? "That access code is not right." : "The AI coach is not set up on the server yet." });
+  if (limited(`${fromExtension ? "ext" : code}:${request.headers.get("x-forwarded-for")?.split(",")[0].trim() ?? "unknown"}`)) return reply(429, { error: "Too many requests in a short time. Try again in a few minutes." });
 
   let body: Loose;
   try { body = await request.json(); } catch { return reply(400, { error: "Bad request." }); }

@@ -633,44 +633,19 @@ function wireFeedback(c) {
 async function renderAsk(params) {
   const from = params.get("from");
   const fromCourse = from ? pack.courses[from] : null;
-  const { askCode = "" } = await chrome.storage.local.get("askCode");
-  if (!askCode) {
-    $main.innerHTML = `
-      <div class="page">
-        <a class="link back" href="${fromCourse ? `#/p/${esc(from)}` : "#/"}">${icon("back")}Back</a>
-        <h1 class="display small">Ask a <em>question</em>.</h1>
-        <p>Ask answers only from the HCM Academy processes in HCM Coach, and names the process it used.</p>
-        <form class="codeform" id="codeform">
-          <label for="code" class="label">Access code</label>
-          <p class="muted small">You only enter this once. HCM Academy gave it to you.</p>
-          <input id="code" type="password" autocomplete="off" required />
-          <button class="btn primary block" type="submit">Continue</button>
-          <p class="err" id="codeerr" role="alert"></p>
-        </form>
-      </div>`;
-    document.getElementById("codeform").addEventListener("submit", async (e) => {
-      e.preventDefault();
-      const code = document.getElementById("code").value.trim();
-      if (!code) return;
-      await chrome.storage.local.set({ askCode: code });
-      renderAsk(params);
-    });
-    document.getElementById("code").focus();
-    return;
-  }
-
   $main.innerHTML = `
     <div class="page ask">
       <a class="link back" href="${fromCourse ? `#/p/${esc(from)}` : "#/"}">${icon("back")}${fromCourse ? esc(fromCourse.title) : "Home"}</a>
       <h1 class="display small">Ask a <em>question</em>.</h1>
       <p class="muted">Answers come only from the HCM Academy processes${fromCourse ? `, starting with <b>${esc(fromCourse.title)}</b>` : ""}. If it isn't there, Ask will say so.</p>
+      <p class="amp"><img src="assets/amplify.png" alt="" width="28" height="28" /><span><b>Powered by Vanderbilt Amplify</b>, cleared for Level 3 data</span></p>
       <div class="thread" id="thread" aria-live="polite"></div>
       <form class="askform" id="askform">
         <label for="askq" class="sr">Your question</label>
         <textarea id="askq" rows="2" maxlength="600" placeholder="e.g. What do I attach for a reclassification?" required></textarea>
         <button class="btn primary" type="submit" aria-label="Send">${icon("send")}</button>
       </form>
-      <p class="fine muted">Don't type names, IDs or other personal details. <button type="button" class="link" id="forget">Change access code</button></p>
+      <p class="fine muted">Don't type names, IDs or other personal details.</p>
     </div>`;
   const thread = document.getElementById("thread");
   const input = document.getElementById("askq");
@@ -688,11 +663,10 @@ async function renderAsk(params) {
     try {
       const res = await fetch(`${SERVER}/api/coach`, {
         method: "POST",
-        headers: { "content-type": "application/json", "x-hcm-coach-code": askCode },
+        headers: { "content-type": "application/json" },
         body: JSON.stringify({ action: "academy", text, slug: from || undefined, history: chat.turns.slice(0, -1).slice(-6).map(({ role, text }) => ({ role, text })) }),
       });
       const data = await res.json().catch(() => ({}));
-      if (res.status === 401) { await chrome.storage.local.remove("askCode"); chat.turns.push({ role: "assistant", error: true, text: "That access code isn't right. Enter it again." }); chat.busy = false; draw(); setTimeout(() => renderAsk(params), 1500); return; }
       if (!res.ok) chat.turns.push({ role: "assistant", error: true, text: res.status === 400 ? "Ask isn't available yet. Try again later, or browse the processes." : data.error || "Ask couldn't answer. Try again." });
       else chat.turns.push({ role: "assistant", text: data.text, found: data.found, sources: data.sources ?? [] });
     } catch {
@@ -702,7 +676,6 @@ async function renderAsk(params) {
   };
   document.getElementById("askform").addEventListener("submit", (e) => { e.preventDefault(); const t = input.value.trim(); input.value = ""; send(t); });
   input.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); document.getElementById("askform").requestSubmit(); } });
-  document.getElementById("forget").addEventListener("click", async () => { await chrome.storage.local.remove("askCode"); renderAsk(params); });
   draw();
   input.focus();
   const q = params.get("q");

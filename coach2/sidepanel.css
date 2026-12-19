@@ -324,3 +324,7 @@ kbd { font: 600 12px/1 var(--sans); padding: 3px 6px; border-radius: 5px; border
 .profile .pf input, .profile .pf select { font: inherit; font-size: 15px; padding: 9px 10px; border-radius: 8px; border: 1px solid rgba(255,255,255,.22); background: #111; color: var(--white, #fff); }
 .profile .pf input:focus, .profile .pf select:focus { outline: 2px solid #CFAE70; outline-offset: 1px; }
 .profile .pfacts { display: flex; gap: 8px; }
+/* Ask: powered by Amplify */
+.ask .amp { display: flex; align-items: center; gap: 10px; margin: 10px 0 14px; padding: 8px 12px; border: 1px solid rgba(207,174,112,.35); border-radius: 10px; background: rgba(207,174,112,.08); font-size: 13px; line-height: 1.35; }
+.ask .amp img { flex: none; width: 28px; height: 28px; }
+.ask .amp b { color: #CFAE70; }

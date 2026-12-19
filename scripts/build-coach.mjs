@@ -45,7 +45,7 @@ if (TEST) { // automated tests can't click Chrome's permission prompt, so the te
 cpSync(join(root, "web", "public", "coach-updates.json"), join(dist, "updates.json")); // HCM Updates, until the live copy loads
 cpSync(join(root, "web", "public", "coach-guide.json"), join(dist, "guide.json")); // search words and questions, until the live copy loads
 cpSync(join(root, "extension", "assets", "icons"), join(dist, "icons"), { recursive: true });
-for (const f of ["vu-lockup-white.png", "libre-caslon-display-latin-400-normal.woff2", "libre-caslon-text-latin-400-italic.woff2",
+for (const f of ["vu-lockup-white.png", "amplify.png", "libre-caslon-display-latin-400-normal.woff2", "libre-caslon-text-latin-400-italic.woff2",
   "inter-latin-400-normal.woff2", "inter-latin-600-normal.woff2", "antonio-latin-700-normal.woff2"]) cpSync(join(root, "extension", "assets", f), join(dist, "assets", f));
 
 // Checks: every file the manifest and page name exists, and the code talks only to the addresses we expect.
