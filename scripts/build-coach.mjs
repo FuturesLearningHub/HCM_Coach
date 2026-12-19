@@ -20,10 +20,16 @@ const content = JSON.parse(readFileSync(join(shared, "content.json"), "utf8"));
 rmSync(dist, { recursive: true, force: true });
 mkdirSync(join(dist, "lib"), { recursive: true });
 mkdirSync(join(dist, "assets"), { recursive: true });
-const extras = ["oracle.js", "screen.js"].filter((f) => { try { statSync(join(src, f)); return true; } catch { return false; } });
+const extras = ["oracle.js", "screen.js", "instruct.js", "usage.js", "profile.js"].filter((f) => { try { statSync(join(src, f)); return true; } catch { return false; } });
 for (const f of ["manifest.json", "background.js", "sidepanel.html", "sidepanel.css", "sidepanel.js", "SECURITY.md", "INSTALL.txt", ...extras]) cpSync(join(src, f), join(dist, f));
 cpSync(join(shared, "content.json"), join(dist, "content.json"));
 cpSync(join(shared, "lib", "parse.js"), join(dist, "lib", "parse.js"));
+{ // Stamp the build time, so the panel footer and chrome://extensions both show which build is running
+  const m = JSON.parse(readFileSync(join(dist, "manifest.json"), "utf8"));
+  const when = new Date().toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+  m.version_name = `${m.version} (${when})`;
+  writeFileSync(join(dist, "manifest.json"), JSON.stringify(m, null, 2));
+}
 if (extras.includes("screen.js")) cpSync(join(root, "web", "public", "coach-screens.json"), join(dist, "screens.json")); // Oracle screen names, until the live copy loads
 if (TEST) { // automated tests can't click Chrome's permission prompt, so the test build has the Oracle site granted at install
   const m = JSON.parse(readFileSync(join(dist, "manifest.json"), "utf8"));

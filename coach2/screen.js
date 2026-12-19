@@ -5,6 +5,10 @@
 // HCM Academy has a step for, and in step by step a gold ring and step card that follow each step on Oracle.
 // Everything stays on this computer. Nothing here is sent anywhere.
 
+import { instruct, say, outlookTo, contactFor } from "./instruct.js";
+import { track as count, run, isOff, setOff, getProfile } from "./usage.js";
+const R = () => (run.cur && run.cur.slug === cur?.opts.slug ? run.cur.r : undefined);
+let lastScreenTracked;
 const ORACLE = chrome.runtime.getManifest().optional_host_permissions ?? [];
 const ORACLE_ORIGIN = ORACLE[0]?.replace(/\/\*$/, "") ?? "";
 const SCREENS_URL = "https://hcm-coach.vercel.app/coach-screens.json"; // live Oracle screen names
@@ -109,6 +113,8 @@ function onMessage(msg, sender) {
   if (msg?.type === "oracle-screen" && sender.frameId === 0) {
     const s = screens.find((x) => x.id === msg.screen) ?? null;
     if (s?.id !== screen?.id) { screen = s; paint(); }
+    const sid = s?.id ?? "unknown";
+    if (sid !== lastScreenTracked) { lastScreenTracked = sid; count(s ? { t: "screen", sc: s.id } : { t: "screen0" }); }
   } else if (msg?.type === "oracle-focus") {
     focus = typeof msg.label === "string" && tips.has(key(msg.label)) ? key(msg.label) : null;
     paint();
@@ -116,18 +122,34 @@ function onMessage(msg, sender) {
     // Each frame answers for itself, and again whenever its page changes: keep each frame's latest answer.
     where.frames[sender.frameId ?? 0] = {
       found: (msg.found ?? []).filter((f) => where.phrases.includes(f)),
-      ringed: where.phrases.includes(msg.ringed) ? msg.ringed : null, nextHere: msg.nextHere === true,
+      ringed: where.phrases.includes(msg.ringed) || (msg.viaHome === true && where.home.includes(msg.ringed)) ? msg.ringed : null,
+      viaHome: msg.viaHome === true, nextHere: msg.nextHere === true,
     };
     const fr = Object.values(where.frames);
     where.found = [...new Set(fr.flatMap((f) => f.found))];
-    where.ringed = fr.find((f) => f.ringed)?.ringed ?? null;
+    const r = fr.find((f) => f.ringed && !f.viaHome) ?? fr.find((f) => f.ringed);
+    where.ringed = r?.ringed ?? null; where.viaHome = !!r?.viaHome;
     where.nextHere = !where.ringed && fr.some((f) => f.nextHere);
     where.answered = true;
     paintWhere();
+    if (!where.ringed && !where.nextHere) locate();
+  } else if (msg?.type === "oracle-which" && which && msg.ask === which.ask && Array.isArray(msg.scores)) {
+    msg.scores.forEach((v, i) => { if (typeof v === "number") which.scores[i] = Math.max(which.scores[i] ?? 0, v); });
   } else if (msg?.type === "oracle-nav" && (msg.to === 1 || msg.to === -1)) {
     nav(msg.to);
+  } else if (msg?.type === "oracle-nav" && msg.to === "step" && Number.isInteger(msg.n) && cur?.lost?.n === msg.n) {
+    location.hash = `#/s/${cur.opts.slug}/${msg.n}`; // only the step the panel itself offered
   } else if (msg?.type === "oracle-paused") {
     paused = true; clearRing(); paintWhere();
+  } else if (msg?.type === "oracle-notit" && cur) {
+    count({ t: "notit", p: cur.opts.slug, r: R(), n: cur.n, s: cur.step.t });
+  } else if (msg?.type === "oracle-contact" && cur) {
+    count({ t: "contact", p: cur.opts.slug, n: cur.n, team: contactFor(cur.step)?.name });
+  } else if (msg?.type === "oracle-quiz" && cur?.opts.done) {
+    const qs = cur.opts.quiz ?? [];
+    if (msg.taken !== true) count({ t: "quiz0", p: cur.opts.slug, r: R() });
+    else count({ t: "quiz", p: cur.opts.slug, r: R(), v: Number(msg.right) || 0, k: qs.length,
+      q: (Array.isArray(msg.missed) ? msg.missed : []).filter((i) => Number.isInteger(i) && qs[i]).map((i) => qs[i].q) });
   } else if (msg?.type === "oracle-moved") {
     again();
   }
@@ -158,7 +180,7 @@ function paint() {
   el.innerHTML = `
     <div class="sg-on" role="status" aria-live="polite">
       <p class="sg-where">${icon("screen", 14)}${screen ? `<span>You're on <b>${esc(screen.name)}</b></span>` : `<span>You're in Oracle. No process matched this screen.</span>`}<a href="#/screen" aria-label="Screen guide settings">Settings</a></p>
-      ${courses.length ? `<ul class="sg-fits">${courses.slice(0, 3).map((c) => `<li><a href="#/p/${esc(c.slug)}"${c.slug === slugHere ? ' aria-current="page"' : ""}>${esc(c.title)}</a></li>`).join("")}${courses.length > 3 ? `<li class="more">+${courses.length - 3} more</li>` : ""}</ul>` : ""}
+      ${courses.length ? `<p class="sg-pick">Pick what you're doing. HCM Coach shows you where to click.</p><ul class="sg-fits">${courses.slice(0, 8).map((c) => `<li><a href="#/go/${esc(c.slug)}"${c.slug === slugHere ? ' aria-current="page"' : ""}>${esc(c.title)}</a></li>`).join("")}</ul>` : ""}
       ${tipList.length ? `<div class="sg-tip"><p class="lbl">Field tip · ${esc(tipList[0].label)}</p>${tipList.slice(0, 2).map((t) => `<p>${esc(t.text)} <a href="#/s/${esc(t.slug)}/${t.n}">${esc(pack().courses[t.slug]?.title ?? "")}, step ${t.n}</a></p>`).join("")}</div>` : ""}
     </div>`;
 }
@@ -216,25 +238,43 @@ export function whereBlock() {
 
 /** opts: { slug, total, next (the next step, or null), hasGate, gate (true on Before you submit), checks: [lines] } */
 export function wireWhere(step, n, opts = {}) {
-  cur = { step, n, opts };
+  cur = { step, n, opts, lost: null, located: false };
   if (!document.getElementById("sgout")) return;
   if (paused) { paintWhere(); return; }
   ask();
 }
 
+// The step as instructions for the card. Each act carries its wording for every kind of Oracle control, so the card
+// can say "Open the Reason drop-down" or "Under Reason, select" from the control it finds, without sending anything back.
+const KINDS = ["list", "radio", "check", "text", "date", "button"];
+let knownTxt = "", knownOf = null;
+function stepCard(step, subject) {
+  const pack = ctx.pack();
+  if (knownOf !== pack) { knownOf = pack; knownTxt = JSON.stringify(pack ?? ""); }
+  const r = instruct(step, knownTxt);
+  return {
+    acts: r.acts.slice(0, 6).map((a) => ({ text: say(a), info: !!a.info, field: a.field && (a.v === "choose" || a.v === "enter") ? a.field : "",
+      alt: a.field && (a.v === "choose" || a.v === "enter") ? Object.fromEntries(KINDS.map((k) => [k, say(a, k)])) : {} })),
+    sure: r.sure.slice(0, 2), why: r.why,
+    contact: r.contact ? { name: r.contact.name, email: r.contact.email ?? "", href: r.contact.email ? outlookTo(r.contact.email, subject) : "" } : null,
+  };
+}
 function cardFor({ step, n, opts }) {
+  if (opts.done) return { label: "HCM Coach · Done", done: true, text: "Submit it in Oracle, then track it in Created by Me.", quiz: opts.quiz ?? [], n: 0, total: 0 };
   const cut = (t, m) => (t.length > m ? `${t.slice(0, m - 1).replace(/\s+\S*$/, "")}…` : t);
   if (opts.gate) {
     return {
-      label: "HCM Coach · Before you submit", title: "Check these before you press Submit",
+      label: "HCM Coach · Before you submit", title: "Check these before you press Submit", open: true,
       text: cut((opts.checks ?? []).slice(0, 10).map((l) => `• ${l}`).join("\n"), 1200), warn: "", n: 0, total: 0, back: true, nextLabel: "All checked",
     };
   }
   const submits = /\bSubmit\b/.test(`${step.t} ${step.d ?? ""}`);
   return {
     label: `HCM Coach · Step ${n}`, title: step.t, text: cut(step.d && step.d !== step.t ? step.d : "", 320),
+    do: stepCard(step, `Question: ${ctx.pack()?.courses?.[opts.slug]?.title ?? "HCM"}, step ${n}`),
     warn: submits && opts.hasGate ? "Don't press Submit yet: go through “Before you submit” in HCM Coach first." : wrongScreen(),
     n, total: opts.total ?? 0, back: n > 1, nextLabel: n === opts.total ? (opts.hasGate ? "Before you submit" : "Finish") : "Next step",
+    lost: cur?.lost ?? null,
   };
 }
 
@@ -250,16 +290,18 @@ function ask(ring) {
   const out = document.getElementById("sgout");
   if (!out) return;
   if (!onOracle) { where = null; paintWhere(); return; }
-  const list = cur.opts.gate ? ["Submit"] : phrases(cur.step);
+  const path = !cur.opts.gate && !cur.opts.done && isPath(cur.step);
+  const list = cur.opts.done ? [] : cur.opts.gate ? ["Submit"] : path ? phrases({ t: cur.step.t }) : phrases(cur.step);
   const next = cur.opts.next ? { n: cur.n + 1, phrases: phrases(cur.opts.next) } : null;
   where = { ask: ++asks, phrases: list, frames: {}, found: [], ringed: null, nextHere: false, answered: false, n: cur.n };
-  chrome.tabs.sendMessage(tabId, { type: "oracle-where", ask: where.ask, phrases: list, ring: ring ?? null, next, card: cardFor(cur) }).catch(() => {});
+  where.home = path ? HOME : [];
+  chrome.tabs.sendMessage(tabId, { type: "oracle-where", ask: where.ask, phrases: list, ring: ring ?? null, next, path, home: where.home, card: cardFor(cur) }).catch(() => {});
   const mine = where.ask;
   setTimeout(() => { if (where?.ask === mine && !where.answered) { where.answered = true; paintWhere(); } }, 1500);
   paintWhere();
 }
 // Oracle went to a new page (or reloaded): show the step there too.
-function again() { clearTimeout(resend); resend = setTimeout(() => { if (cur && !paused && document.getElementById("sgout")) ask(); }, 350); }
+function again() { if (cur) { cur.lost = null; cur.located = false; } clearTimeout(resend); resend = setTimeout(() => { if (cur && !paused && document.getElementById("sgout")) ask(); }, 350); }
 
 function paintWhere() {
   const out = document.getElementById("sgout");
@@ -269,8 +311,16 @@ function paintWhere() {
   if (!onOracle) { out.innerHTML = `<span class="sg-note">${icon("screen", 14)}Open Oracle in this window and HCM Coach shows each step on the screen.</span>`; return; }
   if (paused) { out.innerHTML = resume; wire(); return; }
   const pause = `<button type="button" class="link" id="sgpause">Pause</button>`;
-  if (where?.ringed) {
-    out.innerHTML = `<span class="sg-note ok">${icon("check", 14)}On Oracle: the gold ring marks “<b>${esc(where.ringed)}</b>”. ${pause}</span>`;
+  const began = started && started.slug === cur.opts.slug && started.n === cur.n && cur.n > 1
+    ? `<span class="sg-began">Started at step ${cur.n}: ${started.fits ? "it fits the Oracle screen you're on" : "it shows how to get there"}. <a href="#/s/${esc(cur.opts.slug)}/1">Start at step 1</a></span>` : "";
+  if (cur.opts.done) {
+    out.innerHTML = `<span class="sg-note ok">${icon("check", 14)}${cur.opts.quiz?.length ? `The card on Oracle offers ${cur.opts.quiz.length} quick questions to make this stick.` : "Done. The card on Oracle says so too."}</span>`;
+  } else if (cur.lost && !where?.ringed) {
+    out.innerHTML = `${began}<span class="sg-note">${icon("screen", 14)}${esc(cur.lost.text)}${cur.lost.n ? ` <a href="#/s/${esc(cur.opts.slug)}/${cur.lost.n}">Go to step ${cur.lost.n}</a>` : ""} · ${pause}</span>`;
+  } else if (where?.ringed && where.viaHome) {
+    out.innerHTML = `${began}<span class="sg-note ok">${icon("check", 14)}Start from Oracle's Home page: the gold ring marks “<b>${esc(where.ringed)}</b>”. ${pause}</span>`;
+  } else if (where?.ringed) {
+    out.innerHTML = `${began}<span class="sg-note ok">${icon("check", 14)}On Oracle: the gold ring marks “<b>${esc(where.ringed)}</b>”. ${pause}</span>`;
   } else if (where?.nextHere && cur.opts.next) {
     out.innerHTML = `<span class="sg-note">${icon("next", 14)}Oracle looks like it's on step ${cur.n + 1}. <a href="#/s/${esc(cur.opts.slug)}/${cur.n + 1}">Go to step ${cur.n + 1}</a> · ${pause}</span>`;
   } else if (where?.answered) {
@@ -284,6 +334,90 @@ function paintWhere() {
 function wire() {
   document.getElementById("sgbtn")?.addEventListener("click", () => { paused = false; ask(); });
   document.getElementById("sgpause")?.addEventListener("click", () => { paused = true; clearRing(); paintWhere(); });
+}
+
+// ── Left the process? ────────────────────────────────────────────────────────
+// The step's own words aren't on the Oracle screen. Ask which step of this process fits the screen instead:
+// another step → offer it; none (Oracle Home, another area) → offer the step that shows how to get back.
+async function locate() {
+  if (!cur || cur.located || cur.opts.gate || !cur.opts.walk?.length || !phrases(cur.step).length) return;
+  cur.located = true;
+  const mine = cur, walk = mine.opts.walk;
+  which = { ask: ++whichAsk, scores: [] };
+  chrome.tabs.sendMessage(tabId, { type: "oracle-which", ask: which.ask, steps: walk.map((s) => phrases(s)) }).catch(() => {});
+  await new Promise((r) => setTimeout(r, 700));
+  if (cur !== mine) return;
+  let best = 0, n = 0;
+  which.scores.forEach((v, i) => { if (v > best) { best = v; n = i + 1; } });
+  const title = ctx.pack().courses[mine.opts.slug]?.title ?? "this process";
+  const back = walk.findIndex(isPath) + 1;
+  // The screen fits this step, but the step's words aren't on it: the guide couldn't point at anything.
+  if (n === mine.n) count({ t: "nothere", p: mine.opts.slug, r: R(), n: mine.n, s: mine.step.t });
+  if (n === mine.n || n === mine.n + 1) return; // still in the step, or the next one (offered already)
+  if (!n && !back) { // a process with nothing to do in Oracle (Job architecture): read and move on
+    mine.lost = { n: 0, text: "Nothing to click in Oracle for this step. Read it, then Next step." };
+    ask(); return;
+  }
+  count({ t: "left", p: mine.opts.slug, r: R(), n: mine.n, s: mine.step.t });
+  mine.lost = n && isPath(walk[n - 1])
+    ? { n, text: `You've left the page for step ${mine.n} of ${title}. Step ${n} shows how to get back.` }
+    : n ? { n, text: `This Oracle screen is step ${n} of ${title}, not step ${mine.n}.` }
+    : { n: back, text: `You've left ${title} in Oracle. Step ${back} shows how to get back.` };
+  ask(); // show it on the card too
+}
+
+// ── Make it stick: 3 to 5 questions when a process is done ───────────────────
+// Built from the process's own steps: "Field: value" steps ask what goes in the field, and the order of the steps
+// asks what comes next. Wrong answers come from the same process. Checked on the card; nothing is kept or sent.
+const shuffle = (a) => { const b = [...a]; for (let i = b.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [b[i], b[j]] = [b[j], b[i]]; } return b; };
+const short = (t, m = 80) => { t = String(t).replace(/\.$/, ""); return t.length > m ? `${t.slice(0, m - 1).replace(/\s+\S*$/, "")}…` : t; };
+function choice(q, right, wrong) {
+  const opts = shuffle([right, ...shuffle(wrong).slice(0, 2)]);
+  return { q, options: opts, a: opts.indexOf(right) };
+}
+export function quizFor(walk) {
+  const SKIP = /^(check|ask|get|do|make|use|read|see|if|when|before|after|then)\b|optional/i;
+  const pairs = [];
+  for (const s of walk) for (const m of String(s.t).matchAll(/(?:^|\.\s)([A-Z][A-Za-z'/ -]{2,40}?):\s+([^.]{2,60})\./g)) {
+    const label = m[1].trim(), value = m[2].trim().replace(/^(pick|select|choose|enter)\s+/i, "").replace(/^[a-z]/, (c) => c.toUpperCase());
+    if (!SKIP.test(label) && label.split(" ").length <= 5 && !pairs.some((p) => p.label === label)) pairs.push({ label, value });
+  }
+  const out = [];
+  for (const p of shuffle(pairs)) {
+    const wrong = [...new Set(pairs.filter((o) => o !== p && o.value !== p.value).map((o) => o.value))];
+    if (wrong.length >= 2) out.push(choice(`What goes in ${p.label}?`, p.value, wrong));
+    if (out.length === 3) break;
+  }
+  const steps = walk.map((s) => short(s.t));
+  for (const i of shuffle([...steps.keys()].slice(0, -1))) {
+    if (out.length >= 5) break;
+    const wrong = steps.filter((_, k) => k !== i && k !== i + 1);
+    if (wrong.length >= 2) out.push(choice(`After “${short(walk[i].t, 60)}”, what's next?`, steps[i + 1], wrong));
+  }
+  return out.length >= 3 ? out.slice(0, 5) : [];
+}
+
+// ── Start where you are ──────────────────────────────────────────────────────
+// Picking a process while on Oracle starts step by step at the step that fits the screen. If none fits, at the
+// step that says how to get there ("Our Workforce, Show More, Terminate Employment"); from there the ring shows
+// the furthest part of that path on screen, or Oracle's Home if none is.
+const HOME = ["Home", "Navigator"];
+/** A step that is a path of Oracle names: "Our Workforce, Show More, Terminate Employment." */
+export const isPath = (s) => /^(?:[A-Z][\w'&/-]*(?: [\w'&/-]+){0,4}(?:,| >)\s+){1,}(?:then\s+)?[A-Z]/.test(String(s?.t ?? ""));
+let which = null, whichAsk = 0, started = null;
+export async function startStep(walk, slug) {
+  const navAt = walk.findIndex(isPath) + 1;
+  let n = navAt || 1, fits = false;
+  if (isLive()) {
+    which = { ask: ++whichAsk, scores: [] };
+    chrome.tabs.sendMessage(tabId, { type: "oracle-which", ask: which.ask, steps: walk.map((s) => phrases(s)) }).catch(() => {});
+    await new Promise((r) => setTimeout(r, 700));
+    let best = 0;
+    which.scores.forEach((v, i) => { if (v > best) { best = v; n = i + 1; fits = true; } });
+  }
+  started = { slug, n, fits };
+  paused = false;
+  return n;
 }
 
 // The step card's own buttons (Back / Next) move the side panel; × pauses.
@@ -322,7 +456,24 @@ export async function renderPage($main) {
         <li>Never sees your Oracle sign-in. Chrome keeps it, as before.</li>
       </ul></section>
       <p class="muted small">You can also remove the site at chrome://extensions › HCM Coach 2.0 › Details › Site access.</p>
+      <h2 class="eyebrow" style="margin-top:22px">Team reports</h2>
+      <p class="std" id="pfline">…</p>
+      <h2 class="eyebrow" style="margin-top:22px">Usage counts</h2>
+      <label class="sg-switch"><input type="checkbox" id="usetoggle" ${isOff() ? "" : "checked"} /><span><b>Send anonymous usage counts</b><span class="muted small">Helps the HCM Coach team see which steps work and which need fixing.</span></span></label>
+      <section class="box"><h2 class="boxh">${icon("lock")}What's counted</h2><ul>
+        <li>Which process you start and finish, how far you get, how long it takes, and your star rating.</li>
+        <li>When the guide can't find a step, or you leave a process in Oracle; quiz scores and the questions missed.</li>
+        <li>Which Contact buttons you use, searches that found nothing (not the words), and that HCM Coach was opened today.</li>
+        <li>Never your name, email or any ID for you or this computer, what you type, or anything from an Oracle page.</li>
+      </ul></section>
     </div>`;
+  document.getElementById("usetoggle").addEventListener("change", (e) => setOff(!e.target.checked));
+  getProfile().then((p) => {
+    const el = document.getElementById("pfline"); if (!el) return;
+    el.innerHTML = p?.name
+      ? `Your progress counts for your team as <b>${esc(p.name)}</b> · ${esc(p.role)} · ${esc(p.dept)}. <a class="link" href="#/profile">Change or remove</a>`
+      : `Your progress isn't recorded with your name. <a class="link" href="#/profile">Add your name, role and department</a>`;
+  });
   const t = document.getElementById("sgtoggle"), err = document.getElementById("sgerr");
   t.addEventListener("change", async () => {
     err.textContent = "";
@@ -330,6 +481,7 @@ export async function renderPage($main) {
       const ok = await chrome.permissions.request({ origins: ORACLE }).catch(() => false); // Chrome shows its own prompt
       if (!ok) { t.checked = false; err.textContent = "Chrome didn't allow the Oracle site, so the screen guide stays off."; return; }
       await chrome.storage.local.set({ screenGuide: true });
+      count({ t: "guide" });
     } else {
       clearRing();
       await chrome.storage.local.set({ screenGuide: false });
@@ -349,3 +501,5 @@ export function homeCard() {
 }
 
 export const isEnabled = () => enabled;
+/** On and looking at Oracle in this window: picking a process then starts it on the Oracle screen. */
+export const isLive = () => enabled && onOracle;

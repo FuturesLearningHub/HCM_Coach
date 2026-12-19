@@ -290,8 +290,37 @@ kbd { font: 600 12px/1 var(--sans); padding: 3px 6px; border-radius: 5px; border
 .sg-note.ok { border-color: var(--gold-35); background: var(--gold-08); }
 .sg-note .icon { margin-right: 4px; }
 .sg-note b { color: var(--white); }
+.sg-began { display: block; font-size: 12.5px; color: var(--muted); margin-bottom: 6px; }
+.sg-pick { font-size: 12.5px; color: var(--muted); margin: 0; }
 .stepper .sg-show { margin: 4px 0 10px; }
 .sg-switch { display: flex; gap: 12px; align-items: flex-start; padding: 14px; border-radius: var(--r); border: 1px solid var(--gold-35); background: var(--gold-08); cursor: pointer; }
 .sg-switch input { width: 20px; height: 20px; margin-top: 2px; accent-color: var(--gold); flex: none; }
 .sg-switch > span { display: flex; flex-direction: column; gap: 3px; }
 .sg-switch b { color: var(--white); font-size: 15px; }
+
+#status { display: flex; flex-direction: column; gap: 1px; line-height: 1.25; font-size: 11.5px; }
+#status .ver { color: var(--white); }
+
+/* Step instructions */
+.stepper ol.do { list-style: decimal; margin: 4px 0 10px; padding-left: 22px; display: flex; flex-direction: column; gap: 8px; }
+.stepper ol.do li { font-size: 16px; line-height: 1.4; color: var(--white); }
+.stepper ol.do li b { color: var(--gold, #CFAE70); font-weight: 650; }
+.stepper .dnote { font-size: 13.5px; color: var(--text); margin: 0 0 8px; }
+.stepper .dsure { font-size: 14px; margin: 0 0 6px; padding: 7px 10px; border-left: 3px solid #7BC47F; background: rgba(123,196,127,.10); border-radius: 4px; }
+.stepper .dwhy { font-size: 14px; margin: 0 0 6px; color: var(--text); }
+.stepper .dcontact { font-size: 14px; margin: 0 0 8px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.stepper .btn.small { padding: 3px 10px; font-size: 12.5px; min-height: 0; }
+.stepper details.more { margin: 0 0 10px; font-size: 13px; }
+.stepper details.more summary { cursor: pointer; color: var(--muted, #aaa); }
+.stars { display: flex; gap: 4px; }
+.stars .star { all: unset; cursor: pointer; font-size: 30px; line-height: 1; color: #555; padding: 2px; border-radius: 4px; }
+.stars .star.on { color: #CFAE70; }
+.stars .star:focus-visible { outline: 2px solid #CFAE70; }
+.stars:hover .star { color: #CFAE70; } .stars .star:hover ~ .star { color: #555; }
+.stepper ol.do li { display: list-item; } .stepper ol.do li::marker { color: #CFAE70; font-weight: 700; }
+/* First launch: name, role, department */
+.profile .pf { display: flex; flex-direction: column; gap: 12px; margin: 14px 0; }
+.profile .pf label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--muted, #bbb); }
+.profile .pf input, .profile .pf select { font: inherit; font-size: 15px; padding: 9px 10px; border-radius: 8px; border: 1px solid rgba(255,255,255,.22); background: #111; color: var(--white, #fff); }
+.profile .pf input:focus, .profile .pf select:focus { outline: 2px solid #CFAE70; outline-offset: 1px; }
+.profile .pfacts { display: flex; gap: 8px; }

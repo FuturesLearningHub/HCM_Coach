@@ -20,6 +20,8 @@ makes to the page are HCM Coach's own step card and gold ring, while the person 
 | **Step by step on Oracle** | Names of buttons, links, tabs and field labels | Which of the step's own words were found, and yes/no for whether the next step's words are there. The step card (text from HCM Academy) and ring are drawn on the page |
 | **Card buttons** | Nothing | "Back", "Next" or "Paused" when the person presses × / Back / Next on HCM Coach's own card. They only move the side panel, never Oracle |
 | **Page changed** | The address, title and heading, compared with the last time | Only "moved", so the step is shown again on the new page. Never which page |
+| **Which step fits / You've left** | Names of buttons, links, tabs and field labels, against every step's own words | A score (a number) per step. The side panel picks the step or says "You've left" |
+| **Instructions on the card** | The kind of control a step's field is (drop-down, date box, radio, checkbox, text box) and Oracle's own label for it (e.g. "Termination Action") | Nothing. The wording is chosen and drawn on the card, inside the page |
 
 Values are never read. The script doesn't look at what is in a field at all. A button's own caption is the only
 value it reads. Names, person numbers, pay and dates on the page can appear in a title or heading, but they are only
@@ -29,21 +31,27 @@ compared with HCM Coach's lists and are never sent, stored or logged. The test b
 | Permission | Why |
 |---|---|
 | `sidePanel` | To open in Chrome's side panel |
-| `storage` | To keep, on this computer only: the last copy of the processes, recently opened and pinned processes, the step you're on, the processes you confirmed worked, the Ask access code, the screen guide switch and HCM Coach's lists of Oracle names |
+| `storage` | To keep, on this computer only: the last copy of the processes, recently opened and pinned processes, the step you're on, your star ratings, the Ask access code, the screen guide switch and HCM Coach's lists of Oracle names |
 | `scripting` | To start `oracle.js` on the Oracle site when the screen guide is turned on, and to stop it when it is turned off |
 | Optional: `https://ecsr.fa.us2.oraclecloud.com/*` | Asked for only when the person turns on the screen guide. Given back when they turn it off. Not used for anything else |
 
 No `cookies`, `tabs`, `webRequest`, `history`, `<all_urls>` or `activeTab`. HCM Coach never sees the Oracle sign-in.
 Chrome keeps it, as before. Chrome shows HCM Coach the address of an open tab only when that tab is on the Oracle site.
 
-## Network: unchanged from 1.0, plus one list
+## Network: 1.0's addresses, plus anonymous ratings and usage counts, and optional named team reports
 | Address | What for | What is sent |
 |---|---|---|
 | `hcmacademy-two.vercel.app` | Reads the HCM Academy pages and screenshots | Nothing but the page requests |
 | `player.vimeo.com` | Plays the process videos | The video request |
 | `hcm-coach.vercel.app` | HCM Updates, search words, Oracle screen names (`coach-screens.json`), and Ask | Page requests; for Ask, the question typed, the open process's name, the last few chat messages, and the access code |
+| `hcm-coach.vercel.app/api/ratings` | The 1 to 5 star rating at the end of a process | Four things: the process id (e.g. `voluntary-termination`), the stars, the HCM Coach version, and a random id made for that one rating screen (so changing your mind replaces it). No name, email, learner id or Oracle data. The server keeps them as private file names in Vercel Blob; it keeps nothing about the request. Only the admin code can read them, on the ratings dashboard (`/ratings`) |
+
+| `hcm-coach.vercel.app/api/events` | Anonymous usage counts for the engagement dashboard (`/engagement`, admin code). On by default; **Settings › Send anonymous usage counts** turns it off | Small batches of events: the kind (opened today, started, reached step N, finished, left the process, guide couldn't find the step, Not it?, Contact pressed, quiz score, a search found nothing, Not sure led to, screen guide turned on, Oracle screen id from HCM Coach's list), the process id, the step number, HCM Academy's own step or question text, the minutes taken, the version, and a random id for one run through one process. The server keeps only the fields allowed for each kind of event and drops everything else. No name, email, install or person id, search words or Oracle page text |
+| Vanderbilt's Power Automate flow (address in `coach-config.json`, used only if it is a `*.logic.azure.com`, `*.powerplatform.com` or `*.powerautomate.com` address) | **Only for people who chose to give their name, role and department** (optional, asked once on first launch; Settings › Team reports to change or remove). Adds a row to the "HCM Coach activity" SharePoint list | Name, role, department, and the event: finished a process (minutes), stuck on a step (step number and HCM Academy's step text), quiz score, or star rating; the time and version. Nothing from Oracle, no email. See `docs/power-automate-flow.md` |
 
 The screen guide sends nothing over the network. Nothing from an Oracle page ever reaches any of these addresses.
+Like any website, Vercel sees the network address of a request when it arrives; HCM Coach's server does not store it.
+Contact buttons on a step open a new Outlook email in a browser tab, to an address HCM Academy gives; nothing is sent until the person sends it.
 
 ## How to check it (about 10 minutes)
 1. **manifest.json**: three permissions; the Oracle site is under `optional_host_permissions`; no `content_scripts`.

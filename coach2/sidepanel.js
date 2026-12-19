@@ -3,6 +3,12 @@
 // The bundled content.json is used on first open and whenever the site cannot be reached.
 import { buildPack, ACADEMY } from "./lib/parse.js";
 import * as screenGuide from "./screen.js";
+import { instruct, stepHtml } from "./instruct.js";
+import { track, openedToday, rid, run, named, setTitles, getProfile } from "./usage.js";
+import { renderProfile } from "./profile.js";
+let viaOracle = null, s0Timer, lastNotSure = "";
+let knownTxt = "", knownOf = null; // HCM Academy's own text, to check a team's email is one it gives
+const known = () => (knownOf === pack ? knownTxt : (knownOf = pack, knownTxt = JSON.stringify(pack ?? "")));
 
 const SERVER = "https://hcm-coach.vercel.app";
 const UPDATES_URL = `${SERVER}/coach-updates.json`; // HCM Updates: message board, FAQs, things to remember
@@ -99,7 +105,10 @@ async function refresh(force = false) {
 function setStatus(msg) {
   if (msg) { $status.textContent = msg; return; }
   const d = pack ? new Date(pack.fetched) : null;
-  $status.textContent = d ? `From HCM Academy · ${d.toLocaleDateString(undefined, { month: "short", day: "numeric" })}` : "";
+  const m = chrome.runtime.getManifest(), build = m.version_name ?? m.version; // e.g. "2.0.0 (Dec 18, 9:52 PM)", set by the build
+  const v = /^(\S+) \((.+)\)$/.exec(build);
+  $status.innerHTML = `<span class="ver">HCM Coach v${esc(v ? `${v[1]} · built ${v[2]}` : build)}</span>${d ? `<span>From HCM Academy · ${esc(d.toLocaleDateString(undefined, { month: "short", day: "numeric" }))}</span>` : ""}`;
+  $status.title = `HCM Coach ${build}. Processes from HCM Academy${d ? `, ${d.toLocaleString()}` : ""}.`;
 }
 
 async function remember(slug) {
@@ -266,6 +275,9 @@ async function renderHome() {
       ? `<p class="count" role="status">${found.length} ${found.length === 1 ? "process" : "processes"}</p><ul class="rows">${found.map(row).join("")}</ul>`
       : `<div class="none" role="status"><p>No process matches “${esc(query)}”.</p><a class="btn primary block" href="#/ask?q=${encodeURIComponent(query)}">${icon("ask")}Ask instead</a><a class="link" href="#/start">Answer two quick questions instead</a><button type="button" class="link" id="clear">Clear search</button></div>`);
     document.getElementById("clear")?.addEventListener("click", () => { q.value = ""; show(); q.focus(); });
+    // A search that finds nothing, counted once it settles. The words typed are never sent.
+    clearTimeout(s0Timer);
+    if (!found.length && query.trim().length >= 3) s0Timer = setTimeout(() => track({ t: "search0" }), 2500);
   };
   q.addEventListener("input", show);
   q.addEventListener("keydown", (e) => { if (e.key === "Escape") { q.value = ""; show(); } });
@@ -343,7 +355,7 @@ function renderProcess(slug) {
       <nav class="crumbs"><a class="link back" href="#/">${icon("back")}Home</a>${topic ? `<span aria-hidden="true">/</span><a class="link back" href="#/t/${esc(topic.id)}">${esc(topic.short)}</a>` : ""}</nav>
       ${c.crumb ? `<p class="eyebrow">${esc(c.crumb.split("·")[0].trim())}</p>` : ""}
       <div class="ptitle"><h1 class="display small">${esc(c.title)}</h1><button type="button" class="pinbtn" id="pin" aria-pressed="false" title="Pin to the home page">${icon("pin", 18)}<span class="sr">Pin to the home page</span></button></div>
-      <div class="stepgo" id="stepgo"><a class="btn primary block" href="#/s/${esc(c.slug)}/1">${icon("steps")}Go step by step</a></div>
+      <div class="stepgo" id="stepgo"><a class="btn primary block" href="${screenGuide.isLive() ? `#/go/${esc(c.slug)}` : `#/s/${esc(c.slug)}/1`}">${icon("steps")}${screenGuide.isLive() ? "Show me in Oracle" : "Go step by step"}</a></div>
       <nav class="jump" aria-label="On this page">${parts.map(([id, f]) => `<a href="#s-${id}" data-jump>${esc(label(id))}</a>`).join("")}${c.checks.length ? `<a href="#before" data-jump>Before you submit</a>` : ""}<a href="#fb" data-jump>Did it work?</a></nav>
       ${parts.map(([id, f, html]) => `<section class="sec">${heading(id, f)}${html}</section>`).join("")}
       ${gate(c)}
@@ -357,7 +369,7 @@ function renderProcess(slug) {
   wirePin(c.slug);
   chrome.storage.local.get("progress").then(({ progress = {} }) => {
     const at = progress[c.slug], n = walk.length;
-    if (at > 1 && at <= n) document.getElementById("stepgo").innerHTML = `<a class="btn primary block" href="#/s/${esc(c.slug)}/${at}">${icon("steps")}Pick up at step ${at} of ${n}</a><a class="link small" href="#/s/${esc(c.slug)}/1">Start over at step 1</a>`;
+    if (at > 1 && at <= n && !screenGuide.isLive()) document.getElementById("stepgo").innerHTML = `<a class="btn primary block" href="#/s/${esc(c.slug)}/${at}">${icon("steps")}Pick up at step ${at} of ${n}</a><a class="link small" href="#/s/${esc(c.slug)}/1">Start over at step 1</a>`;
   });
   $main.scrollTop = 0;
 }
@@ -405,6 +417,16 @@ function wireGate() {
   $main.querySelector(".gate").addEventListener("change", () => { ok.hidden = !boxes.every((x) => x.checked); });
 }
 
+// ── Start on Oracle: find the step that fits the Oracle screen, then go step by step from there ──
+async function renderGo(slug) {
+  const c = pack.courses[slug];
+  if (!c) { location.replace("#/"); return; }
+  $main.innerHTML = `<div class="page"><p class="muted">${icon("screen", 16)} Finding where you are in Oracle…</p></div>`;
+  viaOracle = slug;
+  const n = await screenGuide.startStep(followSteps(c), slug);
+  if (location.hash === `#/go/${slug}`) location.replace(`#/s/${slug}/${n}`);
+}
+
 // ── Step by step: one step at a time, with its screenshot ─────────────────────
 // Where you are is kept on this computer only (chrome.storage.local), so you can pick up where you left off.
 
@@ -426,21 +448,31 @@ function renderStepper(slug, n) {
       <div class="prog" role="progressbar" aria-valuemin="0" aria-valuemax="${total}" aria-valuenow="${Math.min(n, total)}" aria-label="Progress"><span style="width:${isStep ? pct : 100}%"></span></div>
       <p class="eyebrow">${isStep ? `Step ${n} of ${total}` : isGate ? "Before you submit" : "Done"}</p>
       ${isStep ? `
-        <h1 class="sttl">${esc(s.t)}</h1>
-        ${s.d && s.d !== s.t ? `<p class="std">${esc(s.d)}</p>` : ""}
+        ${stepHtml(instruct(s, known()), esc, `Question: ${c.title}, step ${n}`)}
+        ${s.d && s.d !== s.t ? `<details class="more"><summary>More from HCM Academy</summary><p class="std">${esc(s.t)} ${esc(s.d)}</p></details>` : ""}
         ${screenGuide.whereBlock()}
         ${s.img ? `<a class="shot big" href="${esc(s.img)}" target="_blank" rel="noopener" title="Open full size in a new tab"><img src="${esc(s.img)}" alt="${esc(s.alt || `Screenshot for step ${n}`)}" /><span class="zoom">Open full size${icon("ext", 12)}</span></a>
         <p class="fine muted">Training simulation with fictional names; your Oracle screen may differ slightly.</p>` : ""}`
       : isGate ? `<h1 class="sttl">Check before you submit.</h1>${screenGuide.whereBlock()}${gate(c).replace(/<h2 [^>]*>[\s\S]*?<\/h2>/, "")}`
-      : `<h1 class="sttl">That's every step.</h1><p class="std">Submit it in Oracle, then track it in <b>Created by Me</b> until it's approved.</p>${feedback()}`}
+      : `<h1 class="sttl">That's every step.</h1><p class="std">Submit it in Oracle, then track it in <b>Created by Me</b> until it's approved.</p>${screenGuide.whereBlock()}${feedback()}`}
       <div class="stnav">
         ${n > 1 ? `<a class="btn ghost" href="${go(n - 1)}">${icon("back")}Back</a>` : `<a class="btn ghost" href="#/p/${esc(slug)}">${icon("back")}Overview</a>`}
         ${isDone ? `<a class="btn primary" href="#/p/${esc(slug)}">Back to the process</a>` : `<a class="btn primary" href="${go(n + 1)}">${n === total ? (hasGate ? "Before you submit" : "Finish") : isGate ? "I've checked these" : "Next step"}${icon("next")}</a>`}
       </div>
       ${isStep ? `<p class="fine muted center">Use the ← → keys to move between steps.</p>` : ""}
     </div>`;
-  if (isStep || isGate) screenGuide.wireWhere(s ?? { t: "Before you submit" }, n, {
-    slug, total, hasGate, gate: isGate, next: isStep ? walk[n] ?? null : null,
+  // Anonymous counts: a run starts, the furthest step reached, and finishing (with minutes taken).
+  if (!run.cur || run.cur.slug !== slug || run.cur.done) {
+    run.cur = { r: rid(), slug, at: Date.now(), max: 0, done: false };
+    track({ t: "start", p: slug, r: run.cur.r, n, via: viaOracle === slug ? "oracle" : "panel" });
+    viaOracle = null;
+  }
+  if (isStep && n > run.cur.max) { run.cur.max = n; track({ t: "step", p: slug, r: run.cur.r, n, s: s.t }); }
+  if (isDone) { run.cur.done = true; track({ t: "finish", p: slug, r: run.cur.r, v: (Date.now() - run.cur.at) / 60000 }); }
+  $main.querySelector(".dcontact a")?.addEventListener("click", () => track({ t: "contact", p: slug, n, team: instruct(s, known()).contact?.name }));
+  if (isDone) screenGuide.wireWhere({ t: "Done" }, n, { slug, total, done: true, quiz: screenGuide.quizFor(walk) });
+  else if (isStep || isGate) screenGuide.wireWhere(s ?? { t: "Before you submit" }, n, {
+    slug, total, hasGate, gate: isGate, next: isStep ? walk[n] ?? null : null, walk,
     checks: (c.checks ?? []).find((g) => g.label === "Check")?.lines ?? [],
   });
   else screenGuide.clearRing();
@@ -480,6 +512,7 @@ function renderStart(path) {
   const live = (ch) => ch.go ? ch.go.some((s) => pack.courses[s]) : ch.next.choices.some(live);
   if (choice?.go) {
     const found = choice.go.map((s) => pack.courses[s]).filter(Boolean);
+    if (found[0] && lastNotSure !== location.hash) { lastNotSure = location.hash; track({ t: "notsure", p: found[0].slug }); }
     $main.innerHTML = `
       <div class="page start">
         <a class="link back" href="${up}">${icon("back")}Back</a>
@@ -535,12 +568,11 @@ function video(c) {
 
 function feedback() {
   return `<section class="feedback" id="fb" aria-labelledby="fbh">
-    <h2 id="fbh" class="fbh">Did these steps work?</h2>
-    <p>Let us know so we can keep this guide right.</p>
-    <div class="fbacts">
-      <button type="button" class="btn primary" data-fb="yes">${icon("check")}Yes</button>
-      <button type="button" class="btn ghost" data-fb="no">No</button>
+    <h2 id="fbh" class="fbh">How well did these steps guide you?</h2>
+    <div class="fbacts stars" role="radiogroup" aria-label="Rate these steps, 1 to 5 stars">
+      ${[1, 2, 3, 4, 5].map((v) => `<button type="button" class="star" role="radio" aria-checked="false" data-fb="${v}" aria-label="${v} star${v > 1 ? "s" : ""}">★</button>`).join("")}
     </div>
+    <p class="fine muted">Ratings are anonymous: HCM Coach sends the process and the stars, never your name.</p>
     <div class="fbout" id="fbout" role="status" aria-live="polite"></div>
   </section>`;
 }
@@ -566,25 +598,33 @@ function issueEmail(c) {
 
 function wireFeedback(c) {
   const out = document.getElementById("fbout");
-  chrome.storage.local.get("worked").then(({ worked = {} }) => {
-    if (worked[c.slug] && !out.innerHTML) out.innerHTML = `<p class="ok">${icon("check")}You confirmed these steps worked on ${esc(new Date(worked[c.slug]).toLocaleDateString())}.</p>`;
+  // One random id for this rating screen: changing your mind here replaces the rating. It isn't kept or reused.
+  const rid = crypto.randomUUID().replace(/-/g, "");
+  const send = (stars) => fetch(`${SERVER}/api/ratings`, { method: "POST", headers: { "content-type": "application/json" },
+    body: JSON.stringify({ id: rid, process: c.slug, stars, version: chrome.runtime.getManifest().version }) }).catch(() => {});
+  const show = (v) => document.querySelectorAll(".stars .star").forEach((s) => { const on = Number(s.dataset.fb) <= v; s.classList.toggle("on", on); s.setAttribute("aria-checked", String(Number(s.dataset.fb) === v)); });
+  chrome.storage.local.get("ratings").then(({ ratings = {} }) => {
+    const r = ratings[c.slug];
+    if (r && !out.innerHTML) { show(r.stars); out.innerHTML = `<p class="ok">${icon("check")}You rated this ${r.stars} of 5 on ${esc(new Date(r.at).toLocaleDateString())}.</p>`; }
   });
   document.querySelector(".fbacts").addEventListener("click", async (e) => {
     const b = e.target.closest("[data-fb]");
     if (!b) return;
-    if (b.dataset.fb === "yes") {
-      const { worked = {} } = await chrome.storage.local.get("worked");
-      worked[c.slug] = new Date().toISOString();
-      await chrome.storage.local.set({ worked });
-      out.innerHTML = `<p class="ok">${icon("check")}Thanks for confirming.</p>`;
-      return;
-    }
+    const stars = Number(b.dataset.fb);
+    const { ratings = {} } = await chrome.storage.local.get("ratings");
+    ratings[c.slug] = { stars, at: new Date().toISOString() };
+    await chrome.storage.local.set({ ratings });
+    show(stars); send(stars); named({ event: "rating", process: c.slug, stars });
+    if (stars >= 4) { out.innerHTML = `<p class="ok">${icon("check")}Thanks: ${stars} of 5.</p>`; return; }
+    out.innerHTML = `<p>Thanks: ${stars} of 5. What got in the way? <button type="button" class="link" id="fbtell">Tell us in an email</button></p>`;
+    document.getElementById("fbtell").addEventListener("click", () => {
     const url = issueEmail(c);
     window.open(url, "_blank", "noopener");
     out.innerHTML = `<div class="issue">
       <p><b>A new Outlook email to ${ISSUE_TO} is open</b> in a new tab, subject “${ISSUE_SUBJECT}”, with this process filled in. Add the step that didn't work and what you saw, then send it.</p>
       <p class="muted">Outlook asks you to sign in? Use your Vanderbilt account. Tab didn't open? <a href="${esc(url)}" target="_blank" rel="noopener">Open the Outlook email</a>.</p>
     </div>`;
+    });
   });
 }
 
@@ -671,11 +711,21 @@ async function renderAsk(params) {
 
 // ── Routing ───────────────────────────────────────────────────────────────────
 
+let lastHash = "";
 function render() {
   const h = location.hash || "#/";
+  const prev = lastHash; lastHash = h;
   let m;
-  screenGuide.context(/^#\/[ps]\/([a-z0-9-]+)/.exec(h)?.[1] ?? null);
+  // On Oracle with the screen guide on, picking a process starts it on the Oracle screen.
+  // (Coming back from its steps still opens the overview.)
+  if ((m = /^#\/p\/([a-z0-9-]+)$/.exec(h)) && screenGuide.isLive() && !prev.startsWith(`#/s/${m[1]}/`) && !prev.startsWith(`#/go/${m[1]}`)) {
+    location.replace(`#/go/${m[1]}`); return;
+  }
+  screenGuide.context(/^#\/(?:p|s|go)\/([a-z0-9-]+)/.exec(h)?.[1] ?? null);
+  if ((m = /^#\/go\/([a-z0-9-]+)/.exec(h))) return renderGo(m[1]);
   if (/^#\/screen/.test(h)) return screenGuide.renderPage($main);
+  if (/^#\/profile/.test(h)) return renderProfile($main, { esc, icon, first: false, done: () => { location.hash = "#/screen"; } });
+  if (h === "#/" || h === "#" || h === "") { if (profile === null) return renderProfile($main, { esc, icon, first: true, done: async () => { profile = await getProfile(); render(); } }); }
   if ((m = /^#\/s\/([a-z0-9-]+)\/(\d+)/.exec(h))) return renderStepper(m[1], Number(m[2]));
   if ((m = /^#\/start((?:\/\d+)*)/.exec(h))) return renderStart(m[1]);
   if ((m = /^#\/p\/([a-z0-9-]+)/.exec(h))) return renderProcess(m[1]);
@@ -690,6 +740,9 @@ document.querySelector(".home").addEventListener("click", () => { query = ""; })
 
 [pack, updates, guide] = await Promise.all([loadPack(), loadUpdates(), loadGuide()]);
 await screenGuide.init({ pack: () => pack, esc, icon });
+openedToday();
+setTitles((slug) => pack?.courses?.[slug]?.title ?? slug);
+let profile = await getProfile(); // null until they answer (save or skip) on first launch
 setStatus();
 render();
 refresh();
