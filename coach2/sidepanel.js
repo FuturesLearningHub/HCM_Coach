@@ -431,7 +431,7 @@ function renderStepper(slug, n) {
         ${screenGuide.whereBlock()}
         ${s.img ? `<a class="shot big" href="${esc(s.img)}" target="_blank" rel="noopener" title="Open full size in a new tab"><img src="${esc(s.img)}" alt="${esc(s.alt || `Screenshot for step ${n}`)}" /><span class="zoom">Open full size${icon("ext", 12)}</span></a>
         <p class="fine muted">Training simulation with fictional names; your Oracle screen may differ slightly.</p>` : ""}`
-      : isGate ? `<h1 class="sttl">Check before you submit.</h1>${gate(c).replace(/<h2 [^>]*>[\s\S]*?<\/h2>/, "")}`
+      : isGate ? `<h1 class="sttl">Check before you submit.</h1>${screenGuide.whereBlock()}${gate(c).replace(/<h2 [^>]*>[\s\S]*?<\/h2>/, "")}`
       : `<h1 class="sttl">That's every step.</h1><p class="std">Submit it in Oracle, then track it in <b>Created by Me</b> until it's approved.</p>${feedback()}`}
       <div class="stnav">
         ${n > 1 ? `<a class="btn ghost" href="${go(n - 1)}">${icon("back")}Back</a>` : `<a class="btn ghost" href="#/p/${esc(slug)}">${icon("back")}Overview</a>`}
@@ -439,7 +439,11 @@ function renderStepper(slug, n) {
       </div>
       ${isStep ? `<p class="fine muted center">Use the ← → keys to move between steps.</p>` : ""}
     </div>`;
-  if (isStep) screenGuide.wireWhere(s, n);
+  if (isStep || isGate) screenGuide.wireWhere(s ?? { t: "Before you submit" }, n, {
+    slug, total, hasGate, gate: isGate, next: isStep ? walk[n] ?? null : null,
+    checks: (c.checks ?? []).find((g) => g.label === "Check")?.lines ?? [],
+  });
+  else screenGuide.clearRing();
   if (isGate) wireGate();
   if (isDone) wireFeedback(c);
   chrome.storage.local.get("progress").then(({ progress = {} }) => {

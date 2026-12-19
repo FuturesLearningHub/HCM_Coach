@@ -5,19 +5,21 @@ With the screen guide off, which is the default, 2.0 behaves exactly like 1.0: i
 
 ## The screen guide in one paragraph
 When a person turns on **Guide me on the Oracle screen**, Chrome asks them to allow one site,
-`ecsr.fa.us2.oraclecloud.com`. HCM Coach then runs one small script, `oracle.js` (about 200 lines), on that site only.
+`ecsr.fa.us2.oraclecloud.com`. HCM Coach then runs one small script, `oracle.js` (about 320 lines, a third of it the step card's look), on that site only.
 The script compares the page's title, field labels and button names with HCM Coach's own lists, on the computer.
 It sends HCM Coach's side panel only items from those lists: which known screen this is, which known field was
 clicked into, and which of the step's own words are on the screen. It never reads what is in a field, never takes
-a screenshot, never saves or sends anything from the page, and never clicks or types. The only change it makes to
-the page is the gold "Show me where" ring, drawn when the person asks for it.
+a screenshot, never saves or sends anything from the page, and never clicks, types or submits. The only changes it
+makes to the page are HCM Coach's own step card and gold ring, while the person is in Go step by step.
 
 ## What it does with the screen guide on
 | Feature | What the script looks at, on the computer | What leaves the page (to the side panel only) |
 |---|---|---|
 | **You're on…** | The page title and the main heading | The id of a matching screen from HCM Coach's list (`coach-screens.json`), or nothing |
 | **Field tips** | The label of the field the person clicks into | That label, only if it is on HCM Coach's list (field names in the HCM Academy steps), or nothing |
-| **Show me where** | Names of buttons, links, tabs and field labels | Which of the step's own words were found; the ring is drawn on the page |
+| **Step by step on Oracle** | Names of buttons, links, tabs and field labels | Which of the step's own words were found, and yes/no for whether the next step's words are there. The step card (text from HCM Academy) and ring are drawn on the page |
+| **Card buttons** | Nothing | "Back", "Next" or "Paused" when the person presses × / Back / Next on HCM Coach's own card. They only move the side panel, never Oracle |
+| **Page changed** | The address, title and heading, compared with the last time | Only "moved", so the step is shown again on the new page. Never which page |
 
 Values are never read. The script doesn't look at what is in a field at all. A button's own caption is the only
 value it reads. Names, person numbers, pay and dates on the page can appear in a title or heading, but they are only
@@ -49,21 +51,29 @@ The screen guide sends nothing over the network. Nothing from an Oracle page eve
    site. Nothing runs on Oracle.
 3. **Turn it on**: Home › Screen guide › Guide me on the Oracle screen. Chrome's own prompt names the one site.
 4. **Read `oracle.js`**: every message it sends is listed at the top of the file, and every one carries only an item
-   from HCM Coach's own lists.
+   from HCM Coach's own lists, a yes/no, or the name of a button on HCM Coach's own card. The card and ring sit in a
+   closed shadow root, so Oracle's own scripts and styles can't read or change them.
 5. **Watch the traffic**: on an Oracle page, DevTools › Network, then use the screen guide. HCM Coach adds no requests to the page.
    Right-click the side panel › Inspect › Network: only the addresses in the table above.
 6. **Turn it off**: the switch gives the site back to Chrome and stops the script. Site access shows no site again.
 
 ## Tested
 An automated test puts a mock Oracle page, with a fictional name, person number, SSN, salary, dates and comments, at the
-real Oracle address. It turns the screen guide on, uses all three features, and records every message the page script sends.
-None of the fictional details appear in any message. It then turns the guide off and checks that nothing runs or is sent.
+real Oracle address, including a four-page Terminate Employment flow that draws slowly and changes page without a new
+address, like Oracle's Redwood pages. It turns the screen guide on and uses every feature: You're on, field tips, the
+step card and ring on each page, the card's Back / Next / ×, Oracle moving to the next page, a reload, and Before you
+submit. It records every message the page script sends. None of the fictional details appear in any message. It then
+turns the guide off and checks that nothing runs or is sent.
 
 ## Known limits (pilot)
 - The screen names and field labels are a starter list from the HCM Academy steps. They need checking against
   Vanderbilt's Oracle screens. The screen names update from `coach-screens.json` without a reinstall.
 - Oracle's quarterly updates can rename buttons or fields. The screen guide then finds less. It never does anything
   else differently.
+- The ring can only point at what a step names the way Oracle does ("Recommended for Rehire", "Continue"). For a step
+  like "Open the position", the card shows the step without a ring.
+- Telling that Oracle has moved to the next step is a suggestion ("This screen looks like step 6"); the person decides.
+- On older Oracle pages built from frames, the card stays in the main page and the ring is drawn in the frame.
 - Loaded unpacked, the extension is unsigned and anyone who can edit the folder can change it. For more than a pilot,
   install it through the Chrome Web Store (private to Vanderbilt) or Google Admin.
 

@@ -286,6 +286,11 @@ kbd { font: 600 12px/1 var(--sans); padding: 3px 6px; border-radius: 5px; border
 .sg-show { display: flex; flex-direction: column; gap: 6px; }
 .sg-out { font-size: 13.5px; min-height: 1px; }
 .sg-out .icon { color: var(--gold); vertical-align: -2px; }
+.sg-note { display: block; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--surface); color: var(--text); }
+.sg-note.ok { border-color: var(--gold-35); background: var(--gold-08); }
+.sg-note .icon { margin-right: 4px; }
+.sg-note b { color: var(--white); }
+.stepper .sg-show { margin: 4px 0 10px; }
 .sg-switch { display: flex; gap: 12px; align-items: flex-start; padding: 14px; border-radius: var(--r); border: 1px solid var(--gold-35); background: var(--gold-08); cursor: pointer; }
 .sg-switch input { width: 20px; height: 20px; margin-top: 2px; accent-color: var(--gold); flex: none; }
 .sg-switch > span { display: flex; flex-direction: column; gap: 3px; }

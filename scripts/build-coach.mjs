@@ -29,6 +29,12 @@ if (TEST) { // automated tests can't click Chrome's permission prompt, so the te
   const m = JSON.parse(readFileSync(join(dist, "manifest.json"), "utf8"));
   m.host_permissions = m.optional_host_permissions; m.name += " (test build)";
   writeFileSync(join(dist, "manifest.json"), JSON.stringify(m, null, 2));
+  // …and an open shadow root, so the tests can press the step card's buttons. The zip keeps it closed.
+  if (extras.includes("oracle.js")) {
+    const o = readFileSync(join(dist, "oracle.js"), "utf8");
+    if (!o.includes('attachShadow({ mode: "closed" })')) throw new Error("oracle.js: shadow root not found for the test build");
+    writeFileSync(join(dist, "oracle.js"), o.replace('attachShadow({ mode: "closed" })', 'attachShadow({ mode: "open" })'));
+  }
 }
 cpSync(join(root, "web", "public", "coach-updates.json"), join(dist, "updates.json")); // HCM Updates, until the live copy loads
 cpSync(join(root, "web", "public", "coach-guide.json"), join(dist, "guide.json")); // search words and questions, until the live copy loads

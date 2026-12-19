@@ -15,9 +15,16 @@ The screen guide (new in 2.0, off until you turn it on)
 - With Oracle open in the same window:
   You're on...    shows which processes fit the Oracle screen you're on.
   Field tips      click into a field HCM Academy has a step for, and its tip shows in the panel.
-  Show me where   in Go step by step, rings the button or field for that step on the Oracle screen.
-                  Click the ringed item, or press Esc, to put the ring away.
-- It never reads what is in a field, never takes screenshots, and never sends anything from Oracle.
+  Step by step   open a process and click "Go step by step". Each step shows on the Oracle screen:
+                 a card with the step, and a gold ring around its button or field. Use Back and Next on the
+                 card or in the panel. When you press Continue in Oracle and the next page opens, the card
+                 says "This screen looks like step 6" with a button to go there.
+                 Steps that Submit warn you to go through "Before you submit" first, and that page puts
+                 the checks on the Oracle screen with the ring on Submit.
+                 Click the ringed item or press Esc to put the ring away. x on the card pauses it;
+                 "Show this step on the Oracle screen" in the panel brings it back.
+- It never reads what is in a field, never takes screenshots, never sends anything from Oracle,
+  and never clicks, types or submits for you.
 - Turn it off on the same page. That also gives the site back to Chrome.
 
 Using it

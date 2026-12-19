@@ -7,7 +7,10 @@
 // What leaves this file, by message to HCM Coach's own side panel and nowhere else:
 //   - oracle-screen: the id of a screen from HCM Coach's own list (screens.json), or null
 //   - oracle-focus:  a field label from HCM Coach's own list (the labels in the HCM Academy steps), or null
-//   - oracle-where:  which of the side panel's own phrases (from the HCM Academy step) are on this screen
+//   - oracle-where:  which of the side panel's own phrases (from the HCM Academy step) are on this screen,
+//                    and whether the next step's phrases are (so the card can offer to move on)
+//   - oracle-moved:  that Oracle went to another page (nothing about which page)
+//   - oracle-nav / oracle-paused: the person pressed Back, Next or × on HCM Coach's own step card
 // The page's own text (titles, labels, button names) is compared with those lists here and is never sent.
 (() => {
   if (window.__hcmCoachScreenGuide) return; // already running in this frame
@@ -44,10 +47,15 @@
     }
     return null;
   }
+  // Also notes, here only, when Oracle moves to another page (address, title or heading changes). Only "moved" is sent.
+  let lastPlace;
   function report(force = false) {
     if (!TOP) return;
     const id = screenId();
     if (force || id !== lastScreen) { lastScreen = id; send({ type: "oracle-screen", screen: id }); }
+    const place = `${location.pathname}${location.search}|${document.title}|${document.querySelector("h1")?.textContent ?? ""}`;
+    if (lastPlace !== undefined && place !== lastPlace) send({ type: "oracle-moved" });
+    lastPlace = place;
   }
 
   let timer;
@@ -121,28 +129,87 @@
     return [...hits.entries()].sort((a, b) => a[0] - b[0]).filter(([, h]) => !used.has(h.el) && used.add(h.el)).map(([i, h]) => ({ phrase: phrases[i], el: h.el }));
   }
 
+  // ── Guided steps: the ring follows the step, with a step card on the page ───
+  // The side panel sends the step to show: its number, its words (from HCM Academy, not from this page) and the
+  // phrases to look for, plus the next step's phrases. This frame rings the first phrase it finds and shows the card.
+  // While Oracle is still loading, it keeps looking. If the current step isn't here but the next one is, the card
+  // offers to move on. Buttons on the card only ask the side panel to change step: they never touch Oracle.
+  let active = null; // { ask, phrases, ring, card, next, hits, pick, paused, done }
+  const clean = (a) => (Array.isArray(a) ? a.filter((p) => typeof p === "string").slice(0, 80) : []);
+
+  // Buttons on almost every Oracle page. Finding only these doesn't mean the step's page is open.
+  const COMMON = new Set(["continue", "submit", "cancel", "next", "back", "save", "save and close", "done", "ok", "close", "edit", "add", "search", "show more"]);
+  const specific = (list) => list.filter((h) => !COMMON.has(key(h.phrase)));
+  function apply(quiet) {
+    if (!active || active.paused) return;
+    let hits = find(active.phrases);
+    // Oracle has moved on when this step's own fields are gone and the next step's are here.
+    const nextHere = !!active.next && !specific(hits).length && specific(find(active.next.phrases)).length > 0;
+    if (nextHere) hits = [];
+    let pick = typeof active.ring === "string" ? hits.find((h) => h.phrase === active.ring) : null;
+    pick = pick ?? specific(hits)[0] ?? hits[0] ?? null;
+    const key2 = `${pick?.phrase ?? ""}|${nextHere}|${hits.map((h) => h.phrase).join("|")}`;
+    const changed = key2 !== active.sig || (pick && pick.el !== active.pick?.el);
+    active.sig = key2; active.hits = hits; active.pick = pick;
+    if (pick) ui.ring(pick.el, active.card, pick.phrase); else ui.noRing();
+    // The card lives in the top frame only, so there is never more than one.
+    if (TOP) ui.card(active.card, { found: pick?.phrase ?? null, nextHere, others: hits.filter((h) => h !== pick).map((h) => h.phrase) }, pick?.el ?? null);
+    if (!quiet || changed) send({ type: "oracle-where", ask: active.ask, found: hits.map((h) => h.phrase), ringed: pick?.phrase ?? null, nextHere });
+  }
+
+  let retry;
+  new MutationObserver(() => {
+    if (!active || active.paused) return;
+    if (active.pick?.el?.isConnected && retry === undefined) return;
+    clearTimeout(retry); retry = setTimeout(() => { retry = undefined; apply(true); }, 400);
+  }).observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ["class", "style", "hidden", "aria-hidden"] });
+
   chrome.runtime.onMessage.addListener((msg) => {
     if (msg?.type === "oracle-hello") { report(true); return; }
-    if (msg?.type === "oracle-clear") { ring.hide(); return; }
+    if (msg?.type === "oracle-clear") { active = null; ui.noRing(); ui.hideCard(); return; }
     if (msg?.type === "oracle-where" && Array.isArray(msg.phrases)) {
-      const phrases = msg.phrases.filter((p) => typeof p === "string").slice(0, 80);
-      const hits = find(phrases);
-      const pick = typeof msg.ring === "string" ? hits.find((h) => h.phrase === msg.ring) : hits[0];
-      if (pick) ring.show(pick.el, String(msg.label ?? "HCM Coach"), pick.phrase); else ring.hide();
-      send({ type: "oracle-where", ask: msg.ask, found: hits.map((h) => h.phrase), ringed: pick?.phrase ?? null });
+      const c = msg.card && typeof msg.card === "object" ? msg.card : {};
+      active = {
+        ask: msg.ask, phrases: clean(msg.phrases), ring: typeof msg.ring === "string" ? msg.ring : null,
+        next: msg.next && Array.isArray(msg.next.phrases) ? { phrases: clean(msg.next.phrases), n: Number(msg.next.n) || 0 } : null,
+        card: {
+          label: String(c.label ?? "HCM Coach"), title: String(c.title ?? ""), text: String(c.text ?? ""), warn: String(c.warn ?? ""),
+          n: Number(c.n) || 0, total: Number(c.total) || 0, back: !!c.back, nextLabel: String(c.nextLabel ?? "Next step"),
+        },
+      };
+      apply(false);
     }
   });
 
-  // The gold ring, in a closed shadow root so the page's styles and scripts can't touch it.
-  const ring = (() => {
-    let host, box, tip, target, tick;
+  const nav = (to) => send({ type: "oracle-nav", to });
+
+  // The ring and the card, in a closed shadow root so the page's styles and scripts can't touch them.
+  const ui = (() => {
+    let host, box, card, target, tick, anchor, cardOpen = false, moved = false;
     const CSS = `:host{all:initial}
+*{box-sizing:border-box}
 .ring{position:fixed;z-index:2147483646;pointer-events:none;border-radius:10px;border:2px solid #946E24;opacity:0;
- box-shadow:0 0 0 4px #CFAE70,0 0 0 9999px rgba(28,28,28,.35);transition:top .18s,left .18s,width .18s,height .18s,opacity .18s;animation:p 1.4s ease-in-out 3}
-.ring.on,.tip.on{opacity:1}
-.tip{position:fixed;z-index:2147483647;pointer-events:none;opacity:0;max-width:260px;background:#1C1C1C;color:#fff;border:1px solid rgba(207,174,112,.6);
- border-radius:8px;padding:7px 11px 8px;font:500 13px/1.35 system-ui,-apple-system,"Segoe UI",sans-serif;box-shadow:0 8px 24px rgba(0,0,0,.28)}
-.tip b{display:block;color:#CFAE70;font:700 10px/1.2 system-ui,sans-serif;letter-spacing:.1em;text-transform:uppercase;margin-bottom:2px}
+ box-shadow:0 0 0 4px #CFAE70,0 0 0 9999px rgba(28,28,28,.28);transition:top .18s,left .18s,width .18s,height .18s,opacity .18s;animation:p 1.4s ease-in-out 3}
+.ring.on{opacity:1}
+.card{position:fixed;z-index:2147483647;width:330px;max-width:calc(100vw - 16px);background:#1C1C1C;color:#fff;border:1px solid rgba(207,174,112,.7);border-radius:12px;
+ padding:12px 14px 12px;font:400 13.5px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;box-shadow:0 12px 32px rgba(0,0,0,.35);display:none}
+.card.on{display:block}
+.hd{display:flex;align-items:center;gap:8px;cursor:move;user-select:none}
+.lbl{flex:1;color:#CFAE70;font:700 10.5px/1.2 system-ui,sans-serif;letter-spacing:.1em;text-transform:uppercase}
+.x{all:unset;cursor:pointer;color:rgba(255,255,255,.7);font:600 16px/1 system-ui;padding:2px 4px;border-radius:4px}
+.x:hover,.x:focus-visible{color:#fff;outline:2px solid #CFAE70}
+.bar{height:4px;border-radius:2px;background:rgba(255,255,255,.14);margin:8px 0 9px;overflow:hidden}.bar i{display:block;height:100%;background:#CFAE70}
+.t{font-weight:650;font-size:14.5px;line-height:1.35;color:#fff;margin:0 0 4px}
+.d{color:rgba(255,255,255,.85);margin:0 0 6px;max-height:9.5em;overflow:auto;white-space:pre-line}
+.st{margin:8px 0 0;padding:7px 9px;border-radius:7px;font-size:12.5px;background:rgba(207,174,112,.12);color:#F2E3C4}
+.st.miss{background:rgba(255,255,255,.07);color:rgba(255,255,255,.8)}
+.warn{margin:8px 0 0;padding:7px 9px;border-radius:7px;font-size:12.5px;background:rgba(236,183,72,.18);color:#FFE2A6;border-left:3px solid #ECB748}
+.row{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+.b{all:unset;cursor:pointer;flex:1;text-align:center;padding:7px 10px;border-radius:8px;font:600 13px/1.2 system-ui,sans-serif;border:1px solid rgba(255,255,255,.25);color:#fff}
+.b:hover,.b:focus-visible{border-color:#CFAE70;outline:none}
+.b.p{background:#CFAE70;border-color:#CFAE70;color:#1C1C1C}.b.p:hover,.b.p:focus-visible{background:#DBBE86}
+.b.go{background:rgba(207,174,112,.18);border-color:#CFAE70;color:#F2E3C4}
+.lnk{all:unset;cursor:pointer;color:#CFAE70;text-decoration:underline;font-size:12.5px}
 @keyframes p{0%,100%{transform:scale(1)}50%{transform:scale(1.035)}}
 @media (prefers-reduced-motion:reduce){.ring{transition:none;animation:none}}`;
     function mount() {
@@ -151,35 +218,106 @@
       const root = host.attachShadow({ mode: "closed" });
       const st = document.createElement("style"); st.textContent = CSS;
       box = document.createElement("div"); box.className = "ring";
-      tip = document.createElement("div"); tip.className = "tip"; tip.setAttribute("aria-hidden", "true");
-      root.append(st, box, tip);
+      card = document.createElement("div"); card.className = "card"; card.setAttribute("role", "dialog"); card.setAttribute("aria-label", "HCM Coach step");
+      root.append(st, box, card);
       document.documentElement.append(host);
+      drag();
     }
-    function place() {
-      if (!target?.isConnected) { hide(); return; }
+    const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+    const btn = (cls, text, fn) => { const b = el("button", `b ${cls}`, text); b.type = "button"; b.addEventListener("click", (e) => { e.stopPropagation(); fn(); }); return b; };
+
+    function placeRing() {
+      if (!target?.isConnected) { box?.classList.remove("on"); return; }
       const r = target.getBoundingClientRect(), pad = 5;
       Object.assign(box.style, { top: `${r.top - pad}px`, left: `${r.left - pad}px`, width: `${r.width + pad * 2}px`, height: `${r.height + pad * 2}px` });
-      const h = tip.offsetHeight || 44, w = tip.offsetWidth || 200;
-      const top = r.bottom + pad + 10 + h < innerHeight ? r.bottom + pad + 10 : Math.max(8, r.top - pad - 10 - h);
-      Object.assign(tip.style, { top: `${top}px`, left: `${Math.min(Math.max(8, r.left - pad), Math.max(8, innerWidth - w - 8))}px` });
+      placeCard();
     }
-    function show(el, label, text) {
-      mount(); target = el;
-      tip.replaceChildren(Object.assign(document.createElement("b"), { textContent: label }), document.createTextNode(text));
-      el.scrollIntoView({ block: "center", behavior: "smooth" });
-      place(); box.classList.add("on"); tip.classList.add("on");
-      clearInterval(tick); tick = setInterval(place, 200);
-      addEventListener("scroll", place, { capture: true, passive: true });
+    // Next to the ring when there's room (right, then below, then above); docked bottom right otherwise.
+    function placeCard() {
+      if (!cardOpen || moved) return;
+      const w = card.offsetWidth || 330, h = card.offsetHeight || 180, m = 12;
+      let top = innerHeight - h - 16, left = innerWidth - w - 16;
+      if (anchor?.isConnected) {
+        const r = anchor.getBoundingClientRect();
+        if (r.right + m + w < innerWidth - 8) { left = r.right + m; top = Math.min(Math.max(8, r.top - 10), innerHeight - h - 8); }
+        else if (r.bottom + m + h < innerHeight - 8) { top = r.bottom + m; left = Math.min(Math.max(8, r.left), innerWidth - w - 8); }
+        else if (r.top - m - h > 8) { top = r.top - m - h; left = Math.min(Math.max(8, r.left), innerWidth - w - 8); }
+      }
+      Object.assign(card.style, { top: `${Math.max(8, top)}px`, left: `${Math.max(8, left)}px` });
     }
-    function hide() {
-      target = null; clearInterval(tick); tick = undefined;
-      if (host) { box.classList.remove("on"); tip.classList.remove("on"); }
-      removeEventListener("scroll", place, { capture: true });
+    function drag() { // the person can move the card out of the way by its header
+      let sx, sy, ox, oy;
+      card.addEventListener("pointerdown", (e) => {
+        if (!e.target.closest?.(".hd") || e.target.closest?.(".x")) return;
+        const r = card.getBoundingClientRect(); sx = e.clientX; sy = e.clientY; ox = r.left; oy = r.top;
+        card.setPointerCapture(e.pointerId);
+      });
+      card.addEventListener("pointermove", (e) => {
+        if (sx === undefined) return;
+        moved = true;
+        Object.assign(card.style, { left: `${Math.min(Math.max(0, ox + e.clientX - sx), innerWidth - 60)}px`, top: `${Math.min(Math.max(0, oy + e.clientY - sy), innerHeight - 40)}px` });
+      });
+      card.addEventListener("pointerup", () => { sx = undefined; });
     }
-    // Clicking the ringed control, or pressing Escape, puts the ring away.
-    addEventListener("click", (e) => { if (target && e.target instanceof Node && target.contains(e.target)) hide(); }, true);
-    addEventListener("keydown", (e) => { if (e.key === "Escape") hide(); }, true);
-    return { show, hide };
+    function startTick() {
+      clearInterval(tick); tick = setInterval(placeRing, 200);
+      addEventListener("scroll", placeRing, { capture: true, passive: true });
+      addEventListener("resize", placeRing, { passive: true });
+    }
+    function ring(elm, c, phrase) {
+      mount();
+      const isNew = elm !== target;
+      target = elm; anchor = elm;
+      if (isNew) { elm.scrollIntoView({ block: "center", behavior: "smooth" }); moved = false; }
+      placeRing(); box.classList.add("on"); startTick();
+    }
+    function noRing() {
+      target = null; box?.classList.remove("on");
+      if (!cardOpen) { clearInterval(tick); tick = undefined; removeEventListener("scroll", placeRing, { capture: true }); }
+    }
+    function cardView(c, st, elm) {
+      mount(); anchor = elm;
+      const kids = [];
+      const hd = el("div", "hd");
+      hd.append(el("span", "lbl", c.n && c.total ? `HCM Coach · Step ${c.n} of ${c.total}` : c.label));
+      const x = el("button", "x", "×"); x.type = "button"; x.title = "Pause the guide"; x.setAttribute("aria-label", "Pause the guide");
+      x.addEventListener("click", (e) => { e.stopPropagation(); pause(); });
+      hd.append(x); kids.push(hd);
+      if (c.n && c.total) { const bar = el("div", "bar"), i = el("i"); i.style.width = `${Math.round(c.n / c.total * 100)}%`; bar.append(i); kids.push(bar); }
+      if (c.title) kids.push(el("p", "t", c.title));
+      if (c.text && c.text !== c.title) kids.push(el("p", "d", c.text));
+      if (c.warn) kids.push(el("p", "warn", c.warn));
+      if (st.found) {
+        const p = el("p", "st", `The gold ring marks “${st.found}”.`);
+        if (st.others.length) { p.append(" "); const o = el("button", "lnk", `Not it? Show “${st.others[0]}”`); o.type = "button"; o.addEventListener("click", (e) => { e.stopPropagation(); if (active) { active.ring = st.others[0]; apply(false); } }); p.append(o); }
+        kids.push(p);
+      } else if (st.nextHere && active?.next) {
+        kids.push(el("p", "st", `This screen looks like step ${active.next.n}. Did you finish this step?`));
+      } else if (active?.phrases.length) {
+        kids.push(el("p", "st miss", "Not on this screen yet. Use the screenshot in HCM Coach to find the right page; the ring appears as soon as it's here."));
+      }
+      const row = el("div", "row");
+      if (c.back) row.append(btn("", "‹ Back", () => nav(-1)));
+      if (st.nextHere && active?.next) row.append(btn("p", `Go to step ${active.next.n} ›`, () => nav(+1)));
+      else row.append(btn("p", `${c.nextLabel} ›`, () => nav(+1)));
+      kids.push(row);
+      card.replaceChildren(...kids);
+      card.classList.add("on"); cardOpen = true;
+      placeCard(); startTick();
+    }
+    function hideCard() { cardOpen = false; card?.classList.remove("on"); }
+    function pause() {
+      if (active) active.paused = true;
+      target = null; box?.classList.remove("on"); hideCard();
+      clearInterval(tick); tick = undefined;
+      send({ type: "oracle-paused" });
+    }
+    // Clicking the ringed control, or Esc, puts the ring away; the card stays, so Next is one click away.
+    // (Esc is left to Oracle otherwise: people use it to close Oracle's own popups.)
+    const ringOff = () => { target = null; box?.classList.remove("on"); };
+    addEventListener("click", (e) => { if (target && e.target instanceof Node && target.contains(e.target)) ringOff(); }, true);
+    addEventListener("keydown", (e) => { if (e.key === "Escape" && target) ringOff(); }, true);
+    return { ring, noRing, card: cardView, hideCard };
   })();
 
   report(true);
