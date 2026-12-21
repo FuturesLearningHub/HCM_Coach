@@ -1,4 +1,5 @@
 "use client";
+// Print, Export to Excel and Share act on what is on screen, filters applied.
 // HCM Academy results: the daily Oracle report (HCM Academy Results, CSV or Excel) that Power Automate saves to
 // OneDrive › HCM Academy › Oracle reports. The file is read in this browser only and never uploaded.
 // One row per learner per course; columns are found by name, in any order.
