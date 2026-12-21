@@ -74,12 +74,10 @@ function toRecs(aoa: Cell[][]): { recs: Rec[]; hasEnr: boolean } {
   return { recs, hasEnr: "enr" in map };
 }
 
-declare global { interface Window { XLSX?: { read: (d: ArrayBuffer, o: object) => { SheetNames: string[]; Sheets: Record<string, unknown> }; utils: { sheet_to_json: (s: unknown, o: object) => Cell[][] } } } }
+declare global { interface Window { XLSX?: { read: (d: ArrayBuffer, o: object) => { SheetNames: string[]; Sheets: Record<string, unknown> }; utils: { sheet_to_json: (s: unknown, o: object) => Cell[][]; aoa_to_sheet: (a: (string | number)[][]) => unknown; book_new: () => unknown; book_append_sheet: (wb: unknown, ws: unknown, name: string) => void }; write: (wb: unknown, o: object) => ArrayBuffer } } }
 let xlsxLoad: Promise<void> | null = null;
-const needXLSX = () => xlsxLoad ?? (xlsxLoad = new Promise<void>((ok, no) => {
-  const s = document.createElement("script"); s.src = "https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js";
-  s.onload = () => ok(); s.onerror = () => { xlsxLoad = null; no(new Error("Couldn't load the Excel reader. Try the CSV version of the report.")); }; document.head.appendChild(s);
-}));
+// SheetJS ships with the site (no CDN), loaded only when an Excel file is opened or exported.
+const needXLSX = () => xlsxLoad ?? (xlsxLoad = import("xlsx").then((m) => { window.XLSX = ((m as { default?: unknown }).default ?? m) as Window["XLSX"]; }).catch(() => { xlsxLoad = null; throw new Error("Couldn't load the Excel reader. Try the CSV version of the report."); }));
 
 function Kpi({ label, value, sub, warn }: { label: string; value: string | number; sub?: string; warn?: boolean }) {
   return <div style={card}><div style={{ color: C.muted, fontSize: 13 }}>{label}</div><div style={{ fontSize: 28, fontWeight: 700, color: warn ? C.low : C.text }}>{value}</div>{sub && <div style={{ color: C.muted, fontSize: 12 }}>{sub}</div>}</div>;
@@ -93,7 +91,7 @@ function Section({ title, note, right, children }: { title: string; note?: strin
 function Bar({ p, low }: { p: number | null; low?: boolean }) {
   return <span style={{ display: "block", height: 8, borderRadius: 4, background: "rgba(255,255,255,.08)", minWidth: 60 }}><span style={{ display: "block", height: 8, borderRadius: 4, width: `${p ?? 0}%`, background: low ? C.low : C.gold }} /></span>;
 }
-const sel: React.CSSProperties = { width: "100%", minWidth: 0, padding: "8px 10px", borderRadius: 8, border: `1px solid ${C.line}`, background: "#111", color: C.text, fontSize: 14 };
+const sel: React.CSSProperties = { padding: "8px 10px", borderRadius: 8, border: `1px solid ${C.line}`, background: "#111", color: C.text, fontSize: 14 };
 const btn: React.CSSProperties = { padding: "8px 14px", borderRadius: 8, border: `1px solid ${C.line}`, background: "transparent", color: C.text, fontWeight: 600, cursor: "pointer", fontSize: 14 };
 const num_: React.CSSProperties = { ...td, textAlign: "right", fontVariantNumeric: "tabular-nums" };
 
@@ -103,6 +101,7 @@ export default function Academy() {
   const [bu, setBu] = useState(""), [dept, setDept] = useState(""), [mgr, setMgr] = useState(""), [q, setQ] = useState("");
   const [by, setBy] = useState<"dept" | "bu" | "mgr">("dept"), [sort, setSort] = useState("low"), [days, setDays] = useState(14);
   const [allC, setAllC] = useState(false), [allS, setAllS] = useState(false), [copied, setCopied] = useState("");
+  const [note, setNote] = useState("");
 
   async function open(f?: File) {
     if (!f) return; setErr(""); setBusy(true);
@@ -187,6 +186,42 @@ export default function Academy() {
     setTimeout(() => setCopied(""), 2500);
   }
 
+  // Export: one Excel workbook of what's on screen (with the filters applied). Share: the same file plus a short summary.
+  const scope = [bu && `Business unit: ${bu}`, dept && `Department: ${dept}`, mgr && `Manager: ${mgr}`, q.trim() && `Search: ${q.trim()}`].filter(Boolean).join(" · ") || "Everyone";
+  const stamp = (() => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; })();
+  const fileName = `HCM Academy summary ${stamp}.xlsx`;
+  const summary = [
+    `HCM Academy results (${src.split(" · ")[0]}), ${scope}`,
+    `${fp(cp)} of enrollments complete (${done} of ${act.length}) across ${pl(people.size, "learner", "learners")}.`,
+    took ? `${fp(pct(pass, took))} passed the post-assessment (${pass} of ${took} who took it; 80% to pass).` : "No post-assessment results yet.",
+    gain !== null ? `Average score gain pre to post: ${gain >= 0 ? "+" : ""}${gain} points (${pl(pairs.length, "learner", "learners")}).` : "",
+    `${pl(stalled.length, "learner has", "learners have")} unfinished courses.`,
+    lowN ? `Lowest completion: ${courses.slice().sort((a, b) => a.p - b.p).slice(0, 3).map((c) => `${c.name} (${Math.round(c.p * 100)}%)`).join(", ")}.` : "",
+  ].filter(Boolean).join("\n");
+  async function workbook(): Promise<Blob> {
+    await needXLSX(); const X = window.XLSX!;
+    const wb = X.utils.book_new();
+    X.utils.book_append_sheet(wb, X.utils.aoa_to_sheet([["HCM Academy summary"], ["Source", src], ["Showing", scope], ["Exported", new Date().toLocaleString()], [], ...summary.split("\n").map((l) => [l])]), "Summary");
+    X.utils.book_append_sheet(wb, X.utils.aoa_to_sheet([["Course", "Enrolled", "Complete", "% complete", "Post-assessment pass rate", "Average score"], ...courses.map((c) => [c.name, c.n, c.d, Math.round(c.p * 100), c.took ? pct(c.pass, c.took) ?? "" : "", c.sc.length ? Math.round(avg(c.sc)!) : ""])]), "Courses");
+    X.utils.book_append_sheet(wb, X.utils.aoa_to_sheet([[by === "dept" ? "Department" : by === "bu" ? "Business unit" : "Manager", "Learners", "Enrollments", "Complete", "% complete", "Took post", "Passed post", "Stalled"], ...groups.map((g) => [g.k, g.ids.size, g.n, g.d, g.p ?? "", g.t, g.ps, g.st])]), "Teams");
+    X.utils.book_append_sheet(wb, X.utils.aoa_to_sheet([["Learner", "Person number", "Department", "Manager", "Next course to finish", "Unfinished courses", "Days since enrolling"], ...stalled.map((s) => [s.name, s.pn, s.dept, s.mgr, s.first, s.open, s.days ?? ""])]), "Stalled");
+    return new Blob([X.write(wb, { bookType: "xlsx", type: "array" })], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+  }
+  function download(b: Blob) { const u = URL.createObjectURL(b), a = document.createElement("a"); a.href = u; a.download = fileName; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 1000); }
+  async function exportFile() { setNote(""); try { download(await workbook()); setNote(`Saved ${fileName} to your Downloads.`); } catch (e) { setNote(e instanceof Error ? e.message : String(e)); } }
+  async function share() {
+    setNote("");
+    try {
+      const file = new File([await workbook()], fileName, { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+      const data = { title: "HCM Academy summary", text: summary, files: [file] };
+      if (navigator.canShare?.(data)) { await navigator.share(data); setNote("Shared."); return; }
+      download(await workbook());
+      try { await navigator.clipboard.writeText(summary); } catch {}
+      window.location.href = `mailto:?subject=${encodeURIComponent(`HCM Academy summary ${stamp}`)}&body=${encodeURIComponent(`${summary}\n\n(Attach ${fileName} from your Downloads.)`)}`;
+      setNote(`Opened an email with the summary. Attach ${fileName} from your Downloads; the summary is also copied.`);
+    } catch (e) { if (!(e instanceof DOMException && e.name === "AbortError")) setNote(e instanceof Error ? e.message : String(e)); }
+  }
+
   return (
     <main style={{ maxWidth: 1128, margin: "0 auto", padding: "24px" }}>
       <div style={{ display: "flex", flexWrap: "wrap", gap: 16, alignItems: "flex-start", justifyContent: "space-between", marginBottom: 16 }}>
@@ -194,13 +229,20 @@ export default function Academy() {
           <h1 style={{ fontSize: 24, margin: "0 0 6px" }}>HCM Academy</h1>
           <p style={{ fontSize: 18, margin: 0 }}><b style={{ color: C.gold }}>{fp(cp)}</b> of enrollments are complete{took ? <>, and <b style={{ color: C.gold }}>{fp(pct(pass, took))}</b> of post-assessment takers passed</> : null}.</p>
         </div>
-        <div style={{ flex: "0 1 420px" }}>{loader}</div>
+        <div className="no-print" style={{ flex: "0 1 420px" }}>{loader}</div>
+      </div>
+      <style>{`@media print{@page{margin:12mm}.no-print,header nav{display:none!important}html,body,main{background:#1C1C1C!important}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}section{break-inside:avoid}main select,main button{display:none!important}footer{display:none}}`}</style>
+      <div className="no-print" style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center", marginBottom: 16 }}>
+        <button style={btn} onClick={() => window.print()}>Print</button>
+        <button style={btn} onClick={() => void exportFile()}>Export to Excel</button>
+        <button style={{ ...btn, background: C.gold, color: "#1C1C1C", borderColor: C.gold }} onClick={() => void share()}>Share</button>
+        <span style={{ color: C.muted, fontSize: 13 }}>{note || `Showing: ${scope}. The export includes learner names, so share it only with people approved to see results.`}</span>
       </div>
 
-      <div style={{ ...card, display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))", gap: 10, alignItems: "end", marginBottom: 16 }}>
+      <div className="no-print" style={{ ...card, display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))", gap: 10, alignItems: "end", marginBottom: 16 }}>
         {(["bu", "dept", "mgr"] as const).map((k) => opts(k).length ? <label key={k} style={{ display: "grid", gap: 4, fontSize: 12, color: C.muted }}>{k === "bu" ? "Business unit" : k === "dept" ? "Department" : "Manager"}
-          <select style={sel} value={k === "bu" ? bu : k === "dept" ? dept : mgr} onChange={(e) => (k === "bu" ? setBu : k === "dept" ? setDept : setMgr)(e.target.value)}><option value="">All</option>{opts(k).map((o) => <option key={o}>{o}</option>)}</select></label> : null)}
-        <label style={{ display: "grid", gap: 4, fontSize: 12, color: C.muted }}>Find a learner<input style={sel} type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Name or person number" /></label>
+          <select style={{ ...sel, width: "100%" }} value={k === "bu" ? bu : k === "dept" ? dept : mgr} onChange={(e) => (k === "bu" ? setBu : k === "dept" ? setDept : setMgr)(e.target.value)}><option value="">All</option>{opts(k).map((o) => <option key={o}>{o}</option>)}</select></label> : null)}
+        <label style={{ display: "grid", gap: 4, fontSize: 12, color: C.muted }}>Find a learner<input style={{ ...sel, width: "100%", minWidth: 0 }} type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Name or person number" /></label>
         <button style={btn} onClick={() => { setBu(""); setDept(""); setMgr(""); setQ(""); }}>Clear filters</button>
       </div>
 
