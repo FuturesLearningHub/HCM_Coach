@@ -3,7 +3,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 
 const gold = "#CFAE70";
-export function DashFrame({ children, active }: { children: ReactNode; active: "engagement" | "ratings" }) {
+export function DashFrame({ children, active }: { children: ReactNode; active: "engagement" | "ratings" | "academy" }) {
   const tab = (href: string, label: string, on: boolean) => (
     <Link href={href} aria-current={on ? "page" : undefined} style={{ color: on ? "#fff" : "rgba(255,255,255,.7)", textDecoration: "none", fontSize: 14, fontWeight: on ? 700 : 500, padding: "18px 2px", borderBottom: `3px solid ${on ? gold : "transparent"}` }}>{label}</Link>
   );
@@ -17,12 +17,13 @@ export function DashFrame({ children, active }: { children: ReactNode; active: "
           <nav aria-label="Dashboards" style={{ marginLeft: "auto", display: "flex", gap: 24 }}>
             {tab("/engagement", "Engagement", active === "engagement")}
             {tab("/ratings", "Ratings", active === "ratings")}
+            {tab("/academy", "HCM Academy", active === "academy")}
           </nav>
         </div>
       </header>
       <div style={{ flex: 1 }}>{children}</div>
       <footer style={{ borderTop: "1px solid rgba(255,255,255,.12)", color: "rgba(255,255,255,.55)", fontSize: 12, padding: "16px 24px", textAlign: "center" }}>
-        HCM Coach usage, sent by every installed copy. Anonymous unless someone chose to give their name. Nothing from Oracle is ever collected.
+        {active === "academy" ? "HCM Academy results are read from the file you open, in this browser only. Nothing is uploaded or saved." : "HCM Coach usage, sent by every installed copy. Anonymous unless someone chose to give their name. Nothing from Oracle is ever collected."}
       </footer>
     </div>
   );

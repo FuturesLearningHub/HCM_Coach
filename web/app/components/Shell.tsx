@@ -28,8 +28,8 @@ export default function Shell({ children }: { children: ReactNode }) {
     return () => window.clearTimeout(timer);
   }, [notice]);
 
-  // The progress, engagement and ratings dashboards are admin pages, not part of the practice Oracle screens.
-  if (/^\/(progress|engagement|ratings)(\/|$)/.test(pathname ?? "")) return <>{children}</>;
+  // The progress, engagement, ratings and academy dashboards are admin pages, not part of the practice Oracle screens.
+  if (/^\/(progress|engagement|ratings|academy)(\/|$)/.test(pathname ?? "")) return <>{children}</>;
 
   return (
     <NoticeContext.Provider value={decoy}>
